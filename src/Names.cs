@@ -91,6 +91,12 @@ public class Names
         throw new InvalidOperationException("Rows without a known association cannot lean.");
     }
 
+    // In these pools the note is an editor's remark about the spelling, not a description for users.
+    public static string Note(Row r)
+    {
+        return r.pool == "personal" || r.pool == "context" || r.pool == "shared" || r.pool == "settlement" ? "" : r.note;
+    }
+
     // Names that begin with the query come first, then names containing it, then notes.
     public List<Row> Search(string query)
     {
@@ -102,7 +108,7 @@ public class Names
                 x.Name,
                 Rank = x.Name.StartsWith(q, StringComparison.Ordinal) ? 0
                     : x.Name.Contains(q) || x.Label.Contains(q) ? 1
-                    : Plain(x.Row.kind + " " + x.Row.note + " " + x.Row.association).Contains(q) ? 2 : 3
+                    : Plain(x.Row.kind + " " + Note(x.Row) + " " + x.Row.association).Contains(q) ? 2 : 3
             })
             .Where(x => x.Rank < 3).OrderBy(x => x.Rank).ThenBy(x => x.Name, StringComparer.Ordinal)
             .Select(x => x.Row).ToList();

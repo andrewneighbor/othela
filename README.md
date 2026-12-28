@@ -2,7 +2,7 @@
 
 # Othéla name generator
 
-A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 250 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
+A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 750 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
 ## Download
 
@@ -12,8 +12,8 @@ A Windows application that draws names from the Othéla naming database. It is o
 
 Open `Othela.exe`, choose what you are naming, and press **Generate** or Enter. Changing a filter draws again.
 
-- **Person, Household, Avel, Settlement** draw from the reviewed names.
-- **Landscape, Institution, Title or ceremony** draw from the draft proposals, which are not canon yet.
+- **Person, Household, Avel, Settlement** name people, their families and the places they live.
+- **Landscape, Institution, Title or ceremony** come with a short description of each name.
 - **Look up a name** searches all records, including established places, reserved spellings and rejected names. Generate never draws those.
 - **Save** keeps a name on this computer, in `%APPDATA%\Othela\saved-names.txt`.
 
@@ -25,7 +25,7 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 
 | Path | Contents |
 |---|---|
-| `data/` | `catalog.json` and `settings.json` from the Othéla Naming Package 1.0 |
+| `data/` | `catalog.json` and `settings.json` from the Othéla Naming Package 1.0, with the catalog expanded to edition 1.1 |
 | `src/Names.cs` | Drawing rules, search and saved names |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `src/check.cs` | Checks that run before each build |

@@ -227,7 +227,7 @@
         <ListBoxItem Style="{StaticResource NavItem}" Tag="Household">Household</ListBoxItem>
         <ListBoxItem Style="{StaticResource NavItem}" Tag="Avel">Avel</ListBoxItem>
         <ListBoxItem Style="{StaticResource NavItem}" Tag="Settlement">Settlement</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavHeading}">Drafts</ListBoxItem>
+        <ListBoxItem Style="{StaticResource NavHeading}">World</ListBoxItem>
         <ListBoxItem Style="{StaticResource NavItem}" Tag="Landscape">Landscape</ListBoxItem>
         <ListBoxItem Style="{StaticResource NavItem}" Tag="Institution">Institution</ListBoxItem>
         <ListBoxItem Style="{StaticResource NavItem}" Tag="Ceremony">Title or ceremony</ListBoxItem>

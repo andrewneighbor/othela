@@ -13,7 +13,7 @@ using System.Windows.Markup;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -66,11 +66,11 @@ class App
         { "Settlement", new Role { Heading = "Settlement", Pool = "settlement",
             Blurb = "Villages, towns and cities. No name implies a size, an age or a place on the map." } },
         { "Landscape", new Role { Heading = "Landscape", Pool = "geography", AnyKind = "Any feature",
-            Blurb = "Draft names for mountains, rivers, provinces and roads. None are on the map yet." } },
+            Blurb = "Mountains, rivers, provinces, roads and other features of the land." } },
         { "Institution", new Role { Heading = "Institution", Pool = "institution", AnyKind = "Any institution",
-            Blurb = "Draft names for guilds, civic bodies, and military and religious orders. None are canon yet." } },
+            Blurb = "Guilds, civic bodies, and military and religious orders." } },
         { "Ceremony", new Role { Heading = "Title or ceremony", Pool = "ceremonial", AnyKind = "Any use",
-            Blurb = "Draft titles, epithets, artifacts, festivals, sacred sites and ceremonies. None are canon yet." } },
+            Blurb = "Titles, epithets, artifacts, festivals, sacred sites and ceremonies." } },
         { "Saved", new Role { Heading = "Saved names", Blurb = "Kept on this computer." } },
         { "Look up", new Role { Heading = "Look up a name",
             Blurb = "Search every record, including established places, reserved spellings and rejected names." } },
@@ -232,7 +232,7 @@ class App
             if (households != null) { text += " " + households[i].name; ids += "," + households[i].id; }
             if (aveli != null) { text += ", member of Avel " + aveli[i].name; ids += "," + aveli[i].id; }
             return MakeItem(r, new SavedName { Role = roleKey, Ids = ids, Text = text }, kept,
-                Describe(r), r.access == "proposal" ? r.note : "", rows.Count == 1 ? 54 : 30);
+                Describe(r), Names.Note(r), rows.Count == 1 ? 54 : 30);
         }).ToList();
     }
 
@@ -246,8 +246,8 @@ class App
             // The first ID is the name itself. A later catalog may no longer contain it.
             Row r;
             names.ById.TryGetValue(s.Ids.Split(',')[0], out r);
-            return MakeItem(r, s, kept, r != null && r.access == "proposal" ? "Draft · " + Capital(r.kind) : s.Role,
-                r != null && r.access == "proposal" ? r.note : "", 30);
+            return MakeItem(r, s, kept, r != null && Names.Note(r) != "" ? Capital(r.kind) : s.Role,
+                r != null ? Names.Note(r) : "", 30);
         }).ToList();
     }
 
@@ -258,7 +258,7 @@ class App
         status.Text = rows.Count == 0 ? "No record matches “" + starts.Text.Trim() + "”."
             : rows.Count == 1 ? "1 record." : rows.Count + " records.";
         return rows.Select(r => MakeItem(r, new SavedName { Role = Use(r), Ids = r.id, Text = r.label }, kept,
-            Standing(r) + " · " + Use(r) + Similar(r), r.note, 26)).ToList();
+            Standing(r) + Use(r) + Similar(r), Names.Note(r), 26)).ToList();
     }
 
     Item MakeItem(Row r, SavedName name, List<SavedName> kept, string detail, string note, double size)
@@ -276,7 +276,7 @@ class App
     string Describe(Row r)
     {
         var parts = new List<string>();
-        if (r.access == "proposal") parts.Add("Draft · " + Capital(r.kind));
+        if (Names.Note(r) != "") parts.Add(Capital(r.kind));
         if (r.association != "") parts.Add(Capital(r.association));
         if (r.favorite) parts.Add("Favorite");
         if (r.related_id != "") parts.Add("Goes with " + names.ById[r.related_id].label);
@@ -298,9 +298,9 @@ class App
 
     static string Standing(Row r)
     {
-        return r.pool == "excluded" ? "Not available" : r.pool == "reference" ? "Reference"
-            : r.pool == "gazetteer" ? (r.source.StartsWith("protected") ? "Historical place" : "Established place")
-            : r.access == "proposal" ? "Draft" : "Reviewed";
+        return r.pool == "excluded" ? "Not available · " : r.pool == "reference" ? "Reference · "
+            : r.pool == "gazetteer" ? (r.source.StartsWith("protected") ? "Historical place · " : "Established place · ")
+            : "";
     }
 
     void ItemButton(object sender, RoutedEventArgs e)

@@ -43,6 +43,7 @@ static class Check
         That(names.Draw(people, 1000, "neutral").Count == people.Count, "a lean still reaches every name");
 
         That(names.Search("saldera")[0].name == "Sald\u00e9ra", "search ignores accents");
+        That(names.Search("draft").Count == 0, "editorial status stays out of search");
 
         var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "saved.txt");
         var a = new SavedName { Role = "Person", Ids = "personal-001", Text = "Lis\u00e9" };
