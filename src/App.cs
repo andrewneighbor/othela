@@ -21,7 +21,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("2.1.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -591,22 +591,32 @@ class App
         var wanted = int.Parse(Value(count));
         // With nothing left to vary, every name in the list would be the same.
         var all = v.Held.Count == parts;
-        if (all || first && family) wanted = 1;
+        if (all) wanted = 1;
         var rows = first ? Enumerable.Repeat(v.Held[0], wanted).ToList() : names.Draw(open, wanted, lean);
         v.Status = all ? AllHeld : first ? "Holding " + v.Held[0].name + " and drawing the rest."
             : "Showing " + rows.Count + " of " + open.Count + (open.Count == 1 ? " name that fits." : " names that fit.");
 
         var shared = names.Eligible("shared", "", "", "");
-        // The households or the Aveli in the list. Names from one family have the same ones.
+        // The households or the Aveli in the list.
         Func<int, List<Row>, List<Row>> bank = (part, beside) =>
         {
             Row held;
             if (v.Held.TryGetValue(part, out held)) return Enumerable.Repeat(held, rows.Count).ToList();
-            var drawn = names.Draw(shared, family ? 1 : rows.Count, "", beside);
-            return family ? Enumerable.Repeat(drawn[0], rows.Count).ToList() : drawn;
+            return names.Draw(shared, rows.Count, "", beside);
         };
-        var households = parts > 1 ? bank(1, parts > 2 && v.Held.ContainsKey(2) ? bank(2, null) : null) : null;
-        var aveli = parts > 2 ? bank(2, households) : null;
+        List<Row> households = null, aveli = null;
+        if (family)
+        {
+            // Names from one family have one Avel. Their households may differ.
+            aveli = Enumerable.Repeat(v.Held.ContainsKey(2) ? v.Held[2]
+                : names.Draw(shared, 1, "", v.Held.ContainsKey(1) ? bank(1, null) : null)[0], rows.Count).ToList();
+            households = v.Held.ContainsKey(1) ? bank(1, null) : names.Households(shared, rows.Count, first, aveli[0]);
+        }
+        else
+        {
+            if (parts > 1) households = bank(1, parts > 2 && v.Held.ContainsKey(2) ? bank(2, null) : null);
+            if (parts > 2) aveli = bank(2, households);
+        }
 
         return rows.Select((r, i) =>
         {

@@ -66,6 +66,18 @@ static class Check
                 var households = names.Draw(bank, count, "");
                 return names.Draw(bank, count, "", households).Zip(households, (x, y) => names.Ending(x) != names.Ending(y)).All(ok => ok);
             }), "household and Avel endings differ within a person");
+        for (var i = 0; i < 200; i++)
+        {
+            var avel = names.Draw(bank, 1, "")[0];
+            foreach (var size in new[] { 5, 10, 20 })
+            {
+                var homes = names.Households(bank, size, false, avel);
+                That(homes.Count == size && homes.Distinct().Count() == (size + 1) / 2, "a family has several households and some are shared");
+                That(homes.All(h => names.Ending(h) != names.Ending(avel)), "household endings differ from the Avel of the family");
+            }
+            That(names.Households(bank, 5, true, avel).Distinct().Count() == 5, "one given name gets a household of its own each time");
+        }
+        That(names.Households(bank, 1, false, bank[0]).Count == 1, "a family of one");
         That(names.Draw(ava, 5, "", ava.Take(5).ToList()).Count == 5, "an Avel may match its household with no other choice");
 
         var lisia = people.Single(r => r.name == "Lisia");

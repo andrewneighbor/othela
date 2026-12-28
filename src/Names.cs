@@ -125,6 +125,16 @@ public class Names
         return drawn;
     }
 
+    // A household for each person in one Avel. An Avel has many households, so about half as many
+    // households as people are drawn and some people share one. Those who do stand together.
+    public List<Row> Households(List<Row> bank, int people, bool allDifferent, Row avel)
+    {
+        var count = allDifferent ? people : (people + 1) / 2;
+        var drawn = Draw(bank, count, "", Enumerable.Repeat(avel, count).ToList());
+        return Enumerable.Range(0, people).Select(i => i < drawn.Count ? i : random.Next(drawn.Count))
+            .OrderBy(i => i).Select(i => drawn[i]).ToList();
+    }
+
     // One settlement, three kinds of landscape and an institution. A held row stays in its slot. Used
     // names are avoided while there are others. The records themselves say nothing about distance.
     public List<Row> Place(List<Row> settlements, HashSet<string> used, Dictionary<int, Row> held)
