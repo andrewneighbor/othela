@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0d9488"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">O</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" fill="#F3F8F8"/>
+  <defs><g id="q"><path fill="none" stroke="#1B3A9E" stroke-width="3.5" d="M50 0A50 50 0 0 1 0 50M0 0L50 50"/><circle r="32" fill="#1B3A9E"/><circle r="24" fill="#F3F8F8"/><circle r="15" fill="#1B3A9E"/><path fill="#1B3A9E" d="M36 0L50 17V0ZM0 36L17 50H0Z"/></g></defs>
+  <use href="#q"/><use href="#q" transform="matrix(-1 0 0 1 100 0)"/><use href="#q" transform="matrix(1 0 0 -1 0 100)"/><use href="#q" transform="matrix(-1 0 0 -1 100 100)"/>
+  <path fill="#1B3A9E" d="M50 26L74 50L50 74L26 50Z"/><path fill="#86B4E6" d="M38 38H62V62H38Z"/><circle cx="50" cy="50" r="7.5" fill="#FFC629"/>
 </svg>

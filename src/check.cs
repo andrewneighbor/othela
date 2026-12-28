@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Resources;
 using System.Text;
 
 static class Check
@@ -11,7 +12,8 @@ static class Check
         if (!ok) { Console.Error.WriteLine("FAILED: " + what); Environment.Exit(1); }
     }
 
-    static void Main()
+    // Arguments: the resource file to write and the folder of typefaces to put in it.
+    static void Main(string[] args)
     {
         var names = new Names(new Random(1));
 
@@ -71,6 +73,14 @@ static class Check
         new SavedNames(file).Set(a, false);
         That(new SavedNames(file).Load().Single().Text == "Avel Edovar", "removing a saved name");
         Directory.Delete(Path.GetDirectoryName(file), true);
+
+        var tiles = names.Rows.Select(r => r.name).Distinct().Select(n => string.Join(" ", Tile.Parts(n))).ToList();
+        That(tiles.Distinct().Count() > tiles.Count * 0.75, "most names have a tile of their own");
+        That(Tile.Parts("Lis\u00e9")[6] == 1 && Tile.Parts("Lise")[6] == 0, "an accent lights the center");
+
+        using (var pack = new ResourceWriter(args[0]))
+            foreach (var font in Directory.GetFiles(args[1], "*.ttf"))
+                pack.AddResource("fonts/" + Path.GetFileName(font).ToLowerInvariant(), new MemoryStream(File.ReadAllBytes(font)));
 
         Console.WriteLine("Checks passed for " + names.Rows.Count + " records.");
     }

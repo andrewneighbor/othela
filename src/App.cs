@@ -9,27 +9,33 @@ using System.Runtime.Versioning;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
 {
-    public string Heading, Blurb, Pool = "", AnyKind = "", Prefix = "";
+    public string One = "", Many = "", Blurb, Pool = "", AnyKind = "", Prefix = "";
 }
 
 class Option
 {
-    public string Text, Value;
-    public Option(string text, string value) { Text = text; Value = value; }
+    public string Text { get; private set; }
+    public string Value { get; private set; }
+    public string Count { get; private set; }
+    public Option(string text, string value, string count = "") { Text = text; Value = value; Count = count; }
     public override string ToString() { return Text; }
 }
 
-// One line in the results. Properties, because WPF does not bind to fields.
-class Item : INotifyPropertyChanged
+// One band in the results. Properties, because WPF does not bind to fields.
+public class Item : INotifyPropertyChanged
 {
     bool saved;
     public event PropertyChangedEventHandler PropertyChanged;
@@ -38,17 +44,23 @@ class Item : INotifyPropertyChanged
     public string Detail { get; set; }
     public string Note { get; set; }
     public string ShortForm { get; set; }
-    public double Size { get; set; }
+    // A word or two that a closed band also shows.
+    public string Tag { get; set; }
+    // The name that the tiles are drawn from.
+    public string Pattern { get; set; }
+    public Glaze Glaze { get; set; }
     public bool CanCopy { get; set; }
     public bool CanSave { get; set; }
     public string SaveLabel { get { return saved ? "Remove" : "Save"; } }
+    public string Spoken { get { return Text + (Tag == "" ? "" : ", " + Tag) + (saved ? ", saved" : ""); } }
     public bool Saved
     {
         get { return saved; }
         set
         {
             saved = value;
-            if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("SaveLabel"));
+            // An empty name means that every property may have changed.
+            if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs(""));
         }
     }
 }
@@ -57,23 +69,22 @@ class App
 {
     static readonly Dictionary<string, Role> Roles = new Dictionary<string, Role>
     {
-        { "Person", new Role { Heading = "Person", Pool = "personal",
+        { "Person", new Role { Pool = "personal",
             Blurb = "For anyone raised in Atanari culture or adopting it. A name can pass down a family unchanged." } },
-        { "Household", new Role { Heading = "Household", Pool = "shared",
+        { "Household", new Role { One = "household", Many = "households", Pool = "shared",
             Blurb = "The domestic community a person belongs to. Households and Aveli share one bank of spellings." } },
-        { "Avel", new Role { Heading = "Avel", Pool = "shared", Prefix = "Avel ",
+        { "Avel", new Role { One = "Avel", Many = "Aveli", Pool = "shared", Prefix = "Avel ",
             Blurb = "A wider Elven lineage. Sharing a spelling with a household does not make them kin." } },
-        { "Settlement", new Role { Heading = "Settlement", Pool = "settlement",
+        { "Settlement", new Role { One = "settlement", Many = "settlements", Pool = "settlement",
             Blurb = "Villages, towns and cities. No name implies a size, an age or a place on the map." } },
-        { "Landscape", new Role { Heading = "Landscape", Pool = "geography", AnyKind = "Any feature",
+        { "Landscape", new Role { One = "name for", Many = "names for", Pool = "geography", AnyKind = "any feature",
             Blurb = "Mountains, rivers, provinces, roads and other features of the land." } },
-        { "Institution", new Role { Heading = "Institution", Pool = "institution", AnyKind = "Any institution",
+        { "Institution", new Role { One = "name for", Many = "names for", Pool = "institution", AnyKind = "any institution",
             Blurb = "Guilds, civic bodies, and military and religious orders." } },
-        { "Ceremony", new Role { Heading = "Title or ceremony", Pool = "ceremonial", AnyKind = "Any use",
+        { "Ceremony", new Role { One = "name for", Many = "names for", Pool = "ceremonial", AnyKind = "any title or ceremony",
             Blurb = "Titles, epithets, artifacts, festivals, sacred sites and ceremonies." } },
-        { "Saved", new Role { Heading = "Saved names", Blurb = "Kept on this computer." } },
-        { "Look up", new Role { Heading = "Look up a name",
-            Blurb = "Search every record, including established places, reserved spellings and rejected names." } },
+        { "Saved", new Role { Blurb = "Kept on this computer." } },
+        { "Look up", new Role { Blurb = "Search every record, including established places, reserved spellings and rejected names." } },
     };
 
     readonly Names names = new Names(new Random());
@@ -82,14 +93,15 @@ class App
 
     readonly Window window;
     readonly ListBox nav;
-    readonly TextBlock heading, blurb, status, startsLabel;
-    readonly ComboBox tradition, association, form, kind, count;
+    readonly TextBlock noun, status, startsLabel, startsHint;
+    readonly ComboBox tradition, association, form, kind, count, skip;
     readonly TextBox starts;
-    readonly CheckBox skip;
     readonly Button generate, copyAll;
-    readonly ItemsControl list;
+    readonly ListBox list;
+    readonly Image before;
     string roleKey;
     bool filling;
+    int wipes;
 
     [STAThread]
     static void Main()
@@ -103,44 +115,58 @@ class App
     {
         window = (Window)XamlReader.Parse(Names.Resource("Window.xaml"));
         nav = Find<ListBox>("nav");
-        heading = Find<TextBlock>("heading");
-        blurb = Find<TextBlock>("blurb");
+        noun = Find<TextBlock>("noun");
         status = Find<TextBlock>("status");
         startsLabel = Find<TextBlock>("startsLabel");
+        startsHint = Find<TextBlock>("startsHint");
         tradition = Find<ComboBox>("tradition");
         association = Find<ComboBox>("association");
         form = Find<ComboBox>("form");
         kind = Find<ComboBox>("kind");
         count = Find<ComboBox>("count");
         starts = Find<TextBox>("starts");
-        skip = Find<CheckBox>("skip");
+        skip = Find<ComboBox>("skip");
         generate = Find<Button>("generate");
         copyAll = Find<Button>("copyAll");
-        list = Find<ItemsControl>("list");
+        list = Find<ListBox>("list");
+        before = Find<Image>("before");
 
-        Fill(tradition, new Option("Everyday", ""), new Option("Older or noble", "Older or noble"),
-            new Option("Sacred or courtly", "Sacred or courtly"));
-        Fill(association, new Option("Any", ""),
-            new Option("Feminine", "feminine"), new Option("Masculine", "masculine"), new Option("Neutral", "neutral"),
-            new Option("Mostly feminine", "~feminine"), new Option("Mostly masculine", "~masculine"),
-            new Option("Mostly neutral", "~neutral"));
-        Fill(form, new Option("Given name", ""), new Option("With household", "household"),
-            new Option("With household and Avel", "avel"));
+        Fill(tradition, new Option("everyday", ""), new Option("older or noble", "Older or noble"),
+            new Option("sacred or courtly", "Sacred or courtly"));
+        Fill(association, new Option("any association", ""),
+            new Option("feminine", "feminine"), new Option("masculine", "masculine"), new Option("neutral", "neutral"),
+            new Option("mostly feminine", "~feminine"), new Option("mostly masculine", "~masculine"),
+            new Option("mostly neutral", "~neutral"));
         Fill(count, new Option("1", "1"), new Option("5", "5"), new Option("10", "10"), new Option("20", "20"));
         count.SelectedIndex = 1;
+        Fill(skip, new Option("skipping saved names", "skip"), new Option("including saved names", ""));
+        FillForm(0);
 
+        foreach (var item in nav.Items.OfType<ListBoxItem>()) item.ToolTip = Roles[item.Tag.ToString()].Blurb;
         nav.SelectionChanged += delegate { ShowRole(((ListBoxItem)nav.SelectedItem).Tag.ToString()); };
-        foreach (var box in new[] { tradition, association, form, kind, count })
-            box.SelectionChanged += delegate { Refresh(); };
-        starts.TextChanged += delegate { Refresh(); };
-        skip.Click += delegate { Refresh(); };
-        generate.Click += delegate { Refresh(); };
+        foreach (var box in new[] { tradition, association, form, kind, count, skip })
+            box.SelectionChanged += delegate { if (!filling) Refresh(true); };
+        starts.TextChanged += delegate
+        {
+            startsHint.Visibility = starts.Text == "" ? Visibility.Visible : Visibility.Hidden;
+            if (!filling) Refresh(false);
+        };
+        generate.Click += delegate { Refresh(true); };
         copyAll.Click += delegate
         {
             var all = list.Items.Cast<Item>().Where(i => i.Saved).Select(i => i.Text).ToList();
             Copy(string.Join(Environment.NewLine, all), all.Count == 1 ? "1 name" : all.Count + " names");
         };
         list.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(ItemButton));
+        list.SelectionChanged += OpenBand;
+        list.PreviewKeyDown += MoveBetweenBands;
+        list.SizeChanged += delegate { SizeBands(); };
+        Find<Button>("minimize").Click += delegate { window.WindowState = WindowState.Minimized; };
+        Find<Button>("maximize").Click += delegate
+        {
+            window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        };
+        Find<Button>("close").Click += delegate { window.Close(); };
         nav.SelectedIndex = 0;
     }
 
@@ -149,6 +175,17 @@ class App
         box.ItemsSource = options;
         box.SelectedIndex = 0;
     }
+
+    // The sentence reads "1 given name" or "5 given names".
+    void FillForm(int selected)
+    {
+        var names = Value(count) == "1" ? "name" : "names";
+        Fill(form, new Option("given " + names, ""), new Option(names + " with household", "household"),
+            new Option(names + " with household and Avel", "avel"));
+        form.SelectedIndex = selected;
+    }
+
+    static string A(string noun) { return ("aeiou".IndexOf(noun[0]) < 0 ? "a " : "an ") + noun; }
 
     static string Value(ComboBox box) { return ((Option)box.SelectedItem).Value; }
 
@@ -166,38 +203,160 @@ class App
         bool draws = role.Pool != "", person = key == "Person", lookup = key == "Look up";
 
         filling = true;
-        heading.Text = role.Heading;
-        blurb.Text = role.Blurb;
         starts.Text = "";
-        startsLabel.Text = lookup ? "Name or description" : "Starts with";
-        starts.Width = lookup ? 320 : 96;
+        startsLabel.Text = lookup ? "Find" : "starting with";
+        startsHint.Text = lookup ? "a name or description" : "any letter";
+        starts.MinWidth = lookup ? 420 : 84;
+        starts.FontSize = lookup ? 26 : 19;
         if (role.AnyKind != "")
         {
             var rows = names.Eligible(role.Pool, "", "", "");
-            Fill(kind, new[] { new Option(role.AnyKind + " (" + rows.Count + ")", "") }
+            Fill(kind, new[] { new Option(role.AnyKind, "", rows.Count.ToString()) }
                 .Concat(rows.GroupBy(r => r.kind).OrderBy(g => g.Key)
-                    .Select(g => new Option(Capital(g.Key) + " (" + g.Count() + ")", g.Key))).ToArray());
+                    .Select(g => new Option(A(g.Key), g.Key, g.Count().ToString()))).ToArray());
         }
         filling = false;
 
-        Show("traditionField", person, window);
+        Show("show", draws, window);
+        Show("count", draws, window);
+        Show("noun", draws && !person, window);
+        Show("tradition", person, window);
         Show("associationField", person, window);
-        Show("formField", person, window);
+        Show("form", person, window);
         Show("kindField", role.AnyKind != "", window);
         Show("startsField", draws || lookup, window);
-        Show("countField", draws, window);
+        Show("startsComma", draws, window);
         Show("skip", draws, window);
         Show("generate", draws, window);
-        Refresh();
+        Refresh(false);
+        if (draws && list.HasItems) status.Text = role.Blurb;
         if (lookup) starts.Focus();
     }
 
-    void Refresh()
+    void Refresh(bool animate)
     {
-        if (filling) return;
+        filling = true;
+        FillForm(form.SelectedIndex);
+        noun.Text = Value(count) == "1" ? Roles[roleKey].One : Roles[roleKey].Many;
+        filling = false;
+
+        var old = animate && SystemParameters.ClientAreaAnimation ? Picture() : null;
+        var focused = list.IsKeyboardFocusWithin;
         var items = roleKey == "Saved" ? SavedItems() : roleKey == "Look up" ? FoundItems() : DrawnItems();
+        for (var i = 0; i < items.Count; i++) items[i].Glaze = items[i].CanCopy ? Glaze.At(i) : Glaze.Clay;
         list.ItemsSource = items;
+        SizeBands();
+        list.SelectedIndex = items.Count > 0 ? 0 : -1;
+        if (items.Count > 0) list.ScrollIntoView(items[0]);
         Show("copyAll", roleKey == "Saved" && items.Count > 0, window);
+        if (focused) FocusOpenBand();
+        before.Source = old;
+        wipes++;
+        if (old != null) Wipe(wipes);
+    }
+
+    // Tab stops only at the open band, so the list does not move between bands by itself.
+    void MoveBetweenBands(object sender, KeyEventArgs e)
+    {
+        var step = e.Key == Key.Down ? 1 : e.Key == Key.Up ? -1 : e.Key == Key.PageDown ? 8 : e.Key == Key.PageUp ? -8
+            : e.Key == Key.End ? list.Items.Count : e.Key == Key.Home ? -list.Items.Count : 0;
+        if (step == 0) return;
+        e.Handled = true;
+        list.SelectedIndex = Math.Max(0, Math.Min(list.Items.Count - 1, list.SelectedIndex + step));
+        list.ScrollIntoView(list.SelectedItem);
+        FocusOpenBand();
+    }
+
+    void FocusOpenBand()
+    {
+        list.UpdateLayout();
+        var band = list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex) as ListBoxItem;
+        if (band != null) band.Focus();
+        else nav.Focus();
+    }
+
+    // The open band is large and the others share what is left. Up to ten names fit without
+    // scrolling at the normal window size. With few names the open band takes the spare room.
+    void SizeBands()
+    {
+        double space = list.ActualHeight, others = list.Items.Count - 1;
+        if (space == 0) return;
+        var open = Math.Max(200, space * 0.375);
+        var closed = others < 1 ? 44 : Math.Max(others < 10 ? 36 : 44, Math.Min(space * 0.16, (space - open) / others));
+        closed = WholePixels(closed, 1);
+        open = Math.Max(open, space - closed * others);
+        window.Resources["ClosedHeight"] = closed;
+        window.Resources["OpenHeight"] = WholePixels(open, Face.Rows(open));
+    }
+
+    // Rounds down so that each row of tiles is an even number of screen pixels. Other sizes leave
+    // hairlines between tiles.
+    double WholePixels(double height, int rows)
+    {
+        var scale = VisualTreeHelper.GetDpi(window).DpiScaleY;
+        return Math.Floor(height * scale / rows / 2 + 0.01) * 2 * rows / scale;
+    }
+
+    void OpenBand(object sender, SelectionChangedEventArgs e)
+    {
+        // Ctrl+click clears a selection. One band always stays open.
+        if (list.SelectedIndex < 0 && e.RemovedItems.Count > 0 && list.Items.Contains(e.RemovedItems[0]))
+        {
+            list.SelectedItem = e.RemovedItems[0];
+            return;
+        }
+        if (e.RemovedItems.Count == 0 || !SystemParameters.ClientAreaAnimation) return;
+        foreach (var item in e.RemovedItems.Cast<object>().Concat(e.AddedItems.Cast<object>()))
+        {
+            var band = list.ItemContainerGenerator.ContainerFromItem(item) as ListBoxItem;
+            if (band == null) continue;
+            var resize = new DoubleAnimation(band.ActualHeight, band.Height, TimeSpan.FromMilliseconds(200))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
+            };
+            if (band.IsSelected) resize.Completed += delegate { band.BringIntoView(); };
+            band.BeginAnimation(FrameworkElement.HeightProperty, resize);
+        }
+    }
+
+    // What the results look like now, so new tiles can be laid over them.
+    ImageSource Picture()
+    {
+        var stage = (FrameworkElement)list.Parent;
+        if (stage.ActualWidth < 1 || stage.ActualHeight < 1) return null;
+        var dpi = VisualTreeHelper.GetDpi(window);
+        var picture = new RenderTargetBitmap((int)Math.Ceiling(stage.ActualWidth * dpi.DpiScaleX),
+            (int)Math.Ceiling(stage.ActualHeight * dpi.DpiScaleY), dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+            dc.DrawRectangle(new VisualBrush(stage) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
+                null, new Rect(0, 0, stage.ActualWidth, stage.ActualHeight));
+        picture.Render(visual);
+        return picture;
+    }
+
+    // Lays the new bands from left to right, a few tiles at a time, each band a moment after the last.
+    void Wipe(int wipe)
+    {
+        const int steps = 9, length = 380, delay = 45;
+        list.UpdateLayout();
+        for (var i = 0; i < list.Items.Count; i++)
+        {
+            var band = list.ItemContainerGenerator.ContainerFromIndex(i) as ListBoxItem;
+            if (band == null) continue;
+            var start = Math.Min(i, 10) * delay;
+            var laying = new RectAnimationUsingKeyFrames();
+            for (var step = 0; step <= steps; step++)
+                laying.KeyFrames.Add(new DiscreteRectKeyFrame(new Rect(0, 0, band.ActualWidth * step / steps, 4000),
+                    KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(step == 0 ? 0 : start + length * step / steps))));
+            laying.Completed += delegate { band.Clip = null; };
+            var clip = new RectangleGeometry(Rect.Empty);
+            band.Clip = clip;
+            clip.BeginAnimation(RectangleGeometry.RectProperty, laying);
+        }
+        var gone = new ObjectAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(length + 11 * delay) };
+        gone.Completed += delegate { if (wipe == wipes) before.Source = null; };
+        before.BeginAnimation(UIElement.VisibilityProperty, gone);
     }
 
     List<Item> DrawnItems()
@@ -213,12 +372,12 @@ class App
 
         var kept = saved.Load();
         var used = new HashSet<string>(kept.SelectMany(s => s.Ids.Split(',')));
-        var open = skip.IsChecked == true ? fits.Where(r => !used.Contains(r.id)).ToList() : fits;
+        var open = Value(skip) == "skip" ? fits.Where(r => !used.Contains(r.id)).ToList() : fits;
         var wanted = int.Parse(Value(count));
         var rows = names.Draw(open, wanted, lean);
 
         status.Text = fits.Count == 0 ? "No names fit those choices. Change one to see more."
-            : open.Count == 0 ? "You have saved every name that fits. Untick “Skip saved names” to see them again."
+            : open.Count == 0 ? "You have saved every name that fits. Choose “including saved names” to see them again."
             : "Showing " + rows.Count + " of " + open.Count + (open.Count == 1 ? " name that fits." : " names that fit.");
 
         var shared = names.Eligible("shared", "", "", "");
@@ -232,7 +391,7 @@ class App
             if (households != null) { text += " " + households[i].name; ids += "," + households[i].id; }
             if (aveli != null) { text += ", member of Avel " + aveli[i].name; ids += "," + aveli[i].id; }
             return MakeItem(r, new SavedName { Role = roleKey, Ids = ids, Text = text }, kept,
-                Describe(r), Names.Note(r), rows.Count == 1 ? 54 : 30);
+                Describe(r), Names.Note(r), "");
         }).ToList();
     }
 
@@ -247,7 +406,7 @@ class App
             Row r;
             names.ById.TryGetValue(s.Ids.Split(',')[0], out r);
             return MakeItem(r, s, kept, r != null && Names.Note(r) != "" ? Capital(r.kind) : s.Role,
-                r != null ? Names.Note(r) : "", 30);
+                r != null ? Names.Note(r) : "", "");
         }).ToList();
     }
 
@@ -258,14 +417,14 @@ class App
         status.Text = rows.Count == 0 ? "No record matches “" + starts.Text.Trim() + "”."
             : rows.Count == 1 ? "1 record." : rows.Count + " records.";
         return rows.Select(r => MakeItem(r, new SavedName { Role = Use(r), Ids = r.id, Text = r.label }, kept,
-            Standing(r) + Use(r) + Similar(r), Names.Note(r), 26)).ToList();
+            Standing(r) + Use(r) + Similar(r), Names.Note(r), r.pool == "excluded" ? "Not available" : Use(r))).ToList();
     }
 
-    Item MakeItem(Row r, SavedName name, List<SavedName> kept, string detail, string note, double size)
+    Item MakeItem(Row r, SavedName name, List<SavedName> kept, string detail, string note, string tag)
     {
         return new Item
         {
-            Name = name, Detail = detail, Note = note, Size = size,
+            Name = name, Detail = detail, Note = note, Tag = tag, Pattern = r != null ? r.name : name.Text,
             ShortForm = r != null && r.alias != "" ? r.name : "",
             CanCopy = r == null || r.pool != "excluded",
             CanSave = r == null || r.access != "lookup",

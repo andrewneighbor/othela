@@ -1,54 +1,60 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Othéla" Width="1080" Height="760" MinWidth="820" MinHeight="610"
-        WindowStartupLocation="CenterScreen" Background="#F0F2F1" UseLayoutRounding="True"
-        FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource Ink}">
+        xmlns:o="clr-namespace:;assembly=Othela"
+        Title="Othéla" Width="1120" Height="740" MinWidth="880" MinHeight="560"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Navy}" UseLayoutRounding="True"
+        FontFamily="pack://application:,,,/fonts/#Gabarito" FontWeight="Medium" FontSize="17" Foreground="{DynamicResource Pale}">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
   <Window.Resources>
-    <SolidColorBrush x:Key="Ink" Color="#1D1E3C"/>
-    <SolidColorBrush x:Key="Quiet" Color="#585B70"/>
-    <SolidColorBrush x:Key="Line" Color="#D2D6D6"/>
-    <SolidColorBrush x:Key="Edge" Color="#8A8FA0"/>
-    <SolidColorBrush x:Key="Indigo" Color="#33335F"/>
-    <SolidColorBrush x:Key="Deep" Color="#202044"/>
-    <SolidColorBrush x:Key="Wash" Color="#E1E3EC"/>
-    <FontFamily x:Key="NameFont">Palatino Linotype, Georgia</FontFamily>
+    <SolidColorBrush x:Key="Navy" Color="#0F2350"/>
+    <SolidColorBrush x:Key="Raised" Color="#223A74"/>
+    <SolidColorBrush x:Key="Pale" Color="#C9D6F2"/>
+    <SolidColorBrush x:Key="Yolk" Color="#FFC629"/>
+    <FontFamily x:Key="NameFont">pack://application:,,,/fonts/#Bricolage Grotesque 96pt ExtraBold 14pt</FontFamily>
 
+    <!-- Two rings, so one of them shows on every glaze. -->
     <Style x:Key="Focus">
       <Setter Property="Control.Template">
         <Setter.Value>
           <ControlTemplate>
-            <Rectangle Margin="-3" RadiusX="5" RadiusY="5" StrokeThickness="2" Stroke="#6A6FD0"/>
+            <Grid Margin="1">
+              <Rectangle StrokeThickness="2" Stroke="White"/>
+              <Rectangle Margin="2" StrokeThickness="2" Stroke="{StaticResource Navy}"/>
+            </Grid>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
 
-    <Style x:Key="FieldLabel" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource Quiet}"/>
-      <Setter Property="FontSize" Value="12.5"/>
-      <Setter Property="Margin" Value="0,0,0,4"/>
+    <Style x:Key="FocusWord">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate><Rectangle Margin="-4,-3,-4,-4" StrokeThickness="2" Stroke="White"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
 
-    <Style x:Key="Field" TargetType="StackPanel">
-      <Setter Property="Margin" Value="0,0,14,14"/>
+    <Style x:Key="Word" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,0,6,5"/>
     </Style>
 
+    <!-- Part of the sentence that can be changed. -->
     <Style TargetType="TextBox">
-      <Setter Property="Height" Value="34"/>
-      <Setter Property="Padding" Value="7,0"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="CaretBrush" Value="White"/>
+      <Setter Property="SelectionBrush" Value="{StaticResource Yolk}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
-            <Border x:Name="b" Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="4">
-              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+            <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource Yolk}" BorderThickness="0,0,0,2">
+              <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="b" Property="BorderBrush" Value="#6A6FD0"/>
-                <Setter TargetName="b" Property="BorderThickness" Value="2"/>
-              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -56,16 +62,23 @@
     </Style>
 
     <Style TargetType="ComboBoxItem">
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ComboBoxItem">
-            <Border x:Name="b" Background="Transparent" Padding="10,6"><ContentPresenter/></Border>
+            <Border x:Name="b" Background="Transparent" Padding="14,7">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Opacity="0.7" Margin="20,0,0,0"/>
+                <TextBlock Text="{Binding Text}"/>
+              </DockPanel>
+            </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsHighlighted" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Wash}"/>
-              </Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter TargetName="b" Property="Background" Value="{StaticResource Yolk}"/>
+              </Trigger>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{StaticResource Navy}"/>
+                <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -74,35 +87,30 @@
     </Style>
 
     <Style TargetType="ComboBox">
-      <Setter Property="Height" Value="34"/>
-      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-      <Setter Property="MaxDropDownHeight" Value="380"/>
+      <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusWord}"/>
+      <Setter Property="MaxDropDownHeight" Value="420"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ComboBox">
             <Grid>
-              <ToggleButton Focusable="False" ClickMode="Press"
+              <ToggleButton Focusable="False" ClickMode="Press" Cursor="Hand"
                             IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                 <ToggleButton.Template>
                   <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="b" Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="4">
-                      <Path Data="M0,0 L4,4 L8,0" Stroke="{StaticResource Quiet}" StrokeThickness="1.5"
-                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0"/>
-                    </Border>
+                    <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource Yolk}" BorderThickness="0,0,0,2"/>
                     <ControlTemplate.Triggers>
-                      <Trigger Property="IsMouseOver" Value="True">
-                        <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Indigo}"/>
-                      </Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate>
                 </ToggleButton.Template>
               </ToggleButton>
-              <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" IsHitTestVisible="False"
-                                VerticalAlignment="Center" Margin="10,0,30,0"/>
-              <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" VerticalOffset="2"
+              <TextBlock Text="{Binding SelectedItem.Text, RelativeSource={RelativeSource TemplatedParent}}" Foreground="White" IsHitTestVisible="False" Margin="0,2,0,3"/>
+              <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Top" VerticalOffset="-6"
                      IsOpen="{TemplateBinding IsDropDownOpen}">
-                <Border Background="White" BorderBrush="{StaticResource Edge}" BorderThickness="1" CornerRadius="4" Padding="0,4"
+                <Border Background="#F3F8F8" BorderBrush="{StaticResource Navy}" BorderThickness="2"
                         MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
                   <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -115,49 +123,61 @@
       </Setter>
     </Style>
 
-    <Style x:Key="Quietly" TargetType="Button">
-      <Setter Property="Foreground" Value="{StaticResource Indigo}"/>
+    <Style x:Key="Plain" TargetType="Button">
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Padding" Value="11,6"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Wash}"/>
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Line}"/>
-              </Trigger>
-            </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
 
-    <Style x:Key="Primary" TargetType="Button">
-      <Setter Property="Foreground" Value="White"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Height" Value="38"/>
-      <Setter Property="Padding" Value="22,0"/>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Plain}">
+      <Setter Property="Background" Value="{StaticResource Yolk}"/>
+      <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+      <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
+      <Setter Property="FontWeight" Value="ExtraBold"/>
+      <Setter Property="FontSize" Value="37"/>
+      <Setter Property="Width" Value="250"/>
+      <Setter Property="Padding" Value="0,0,0,4"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FFD968"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#F0B400"/></Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- A button on a band takes the colors of its glaze, the other way round. -->
+    <Style x:Key="OnBand" TargetType="Button" BasedOn="{StaticResource Plain}">
+      <Setter Property="Background" Value="{Binding Glaze.Ink}"/>
+      <Setter Property="Foreground" Value="{Binding Glaze.Ground}"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+      <Setter Property="Padding" Value="18,8,18,9"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.85"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value="0.7"/></Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Caption" TargetType="Button">
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Foreground" Value="{StaticResource Pale}"/>
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="Width" Value="46"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="{StaticResource Indigo}" CornerRadius="4" Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-            </Border>
+            <Border x:Name="b" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="b" Property="Background" Value="#484878"/>
-              </Trigger>
-              <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Deep}"/>
+                <Setter TargetName="b" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -166,23 +186,22 @@
     </Style>
 
     <Style x:Key="NavItem" TargetType="ListBoxItem">
-      <Setter Property="Foreground" Value="#DCDDEB"/>
-      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Foreground" Value="{StaticResource Pale}"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="AutomationProperties.HelpText" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="b" Background="Transparent" CornerRadius="4" Padding="12,8" Margin="0,1">
-              <ContentPresenter/>
-            </Border>
+            <Border x:Name="b" Background="Transparent" Padding="11,6,11,7"><ContentPresenter/></Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="b" Property="Background" Value="#33345F"/>
+                <Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/>
+                <Setter Property="Foreground" Value="White"/>
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="b" Property="Background" Value="#F0F2F1"/>
-                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                <Setter TargetName="b" Property="Background" Value="{StaticResource Yolk}"/>
+                <Setter Property="Foreground" Value="{StaticResource Navy}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -190,106 +209,167 @@
       </Setter>
     </Style>
 
-    <Style x:Key="NavHeading" TargetType="ListBoxItem">
-      <Setter Property="IsEnabled" Value="False"/>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="12"/>
       <Setter Property="Template">
         <Setter.Value>
-          <ControlTemplate TargetType="ListBoxItem">
-            <TextBlock Text="{TemplateBinding Content}" Foreground="#A9ABC6" FontSize="12.5" Margin="12,20,0,6"/>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="{StaticResource Navy}">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+                </Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+                </Track.IncreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb MinHeight="30">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb"><Border Background="#86B4E6" Margin="3,2"/></ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+              </Track>
+            </Grid>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
 
-    <Style x:Key="HideEmpty" TargetType="TextBlock">
-      <Setter Property="TextWrapping" Value="Wrap"/>
-      <Setter Property="Foreground" Value="{StaticResource Quiet}"/>
+    <BooleanToVisibilityConverter x:Key="Shown"/>
+
+    <Style x:Key="Band" TargetType="ListBoxItem">
+      <Setter Property="Height" Value="{DynamicResource ClosedHeight}"/>
+      <Setter Property="ClipToBounds" Value="True"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}"/>
+      <Setter Property="AutomationProperties.HelpText" Value="{Binding Note}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Grid Background="Transparent">
+              <o:Face x:Name="face" Item="{Binding}" Saved="{Binding Saved}" Height="{DynamicResource ClosedHeight}" VerticalAlignment="Top">
+                <o:Face.CacheMode><BitmapCache SnapsToDevicePixels="True"/></o:Face.CacheMode>
+              </o:Face>
+              <StackPanel x:Name="quick" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed">
+                <Button Tag="copy" Style="{StaticResource OnBand}" Padding="13,4,13,5" Focusable="False" Content="Copy"
+                        Visibility="{Binding CanCopy, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding Text, StringFormat=Copy {0}}"/>
+                <Button Tag="save" Style="{StaticResource OnBand}" Padding="13,4,13,5" Focusable="False" Content="{Binding SaveLabel}"
+                        Visibility="{Binding CanSave, Converter={StaticResource Shown}}" AutomationProperties.HelpText="{Binding Text}"/>
+              </StackPanel>
+              <DockPanel x:Name="full" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,18" Visibility="Collapsed"
+                         MaxWidth="{Binding Room, ElementName=face}">
+                <Button Tag="copy" Style="{StaticResource OnBand}" Content="Copy"
+                        Visibility="{Binding CanCopy, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding Text, StringFormat=Copy {0}}"/>
+                <Button x:Name="shortForm" Tag="short" Style="{StaticResource OnBand}" AutomationProperties.Name="{Binding ShortForm, StringFormat=Copy {0}}">
+                  <TextBlock Text="{Binding ShortForm, StringFormat=Copy “{0}”}"/>
+                </Button>
+                <Button Tag="save" Style="{StaticResource OnBand}" Content="{Binding SaveLabel}"
+                        Visibility="{Binding CanSave, Converter={StaticResource Shown}}" AutomationProperties.HelpText="{Binding Text}"/>
+                <TextBlock Text="{Binding Detail}" Foreground="{Binding Glaze.Ink}" FontSize="16" VerticalAlignment="Center" Margin="8,0,0,0"
+                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40"/>
+              </DockPanel>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding ShortForm}" Value=""><Setter TargetName="shortForm" Property="Visibility" Value="Collapsed"/></DataTrigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="quick" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="face" Property="Open" Value="True"/>
+                <Setter TargetName="face" Property="Height" Value="{DynamicResource OpenHeight}"/>
+                <Setter TargetName="quick" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="full" Property="Visibility" Value="Visible"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
       <Style.Triggers>
-        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+        <Trigger Property="IsSelected" Value="True">
+          <Setter Property="Height" Value="{DynamicResource OpenHeight}"/>
+          <Setter Property="IsTabStop" Value="True"/>
+        </Trigger>
       </Style.Triggers>
     </Style>
-
-    <BooleanToVisibilityConverter x:Key="Shown"/>
   </Window.Resources>
 
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="216"/>
-      <ColumnDefinition/>
-    </Grid.ColumnDefinitions>
+  <DockPanel>
+    <DockPanel.Style>
+      <Style TargetType="DockPanel">
+        <Style.Triggers>
+          <!-- Windows places the edges of a maximized window outside the screen. -->
+          <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+            <Setter Property="Margin" Value="8"/>
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+    </DockPanel.Style>
 
-    <DockPanel Background="{StaticResource Deep}">
-      <TextBlock DockPanel.Dock="Top" Text="Othéla" FontFamily="{StaticResource NameFont}" FontSize="34"
-                 Foreground="White" Margin="20,18,0,12"/>
-      <ListBox x:Name="nav" Background="Transparent" BorderThickness="0" Padding="8,0"
-               ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="What to name">
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Person">Person</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Household">Household</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Avel">Avel</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Settlement">Settlement</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavHeading}">World</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Landscape">Landscape</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Institution">Institution</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Ceremony">Title or ceremony</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavHeading}">Your names</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Saved">Saved names</ListBoxItem>
-        <ListBoxItem Style="{StaticResource NavItem}" Tag="Look up">Look up a name</ListBoxItem>
-      </ListBox>
+    <DockPanel DockPanel.Dock="Top" Height="56">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Height="34">
+        <Button x:Name="minimize" Style="{StaticResource Caption}" Tag="#223A74" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
+        <Button x:Name="maximize" Style="{StaticResource Caption}" Tag="#223A74" Content="&#xE922;" AutomationProperties.Name="Maximize or restore"/>
+        <Button x:Name="close" Style="{StaticResource Caption}" Tag="#CB3A26" Content="&#xE8BB;" AutomationProperties.Name="Close"/>
+      </StackPanel>
+      <TextBlock Text="Othéla" FontFamily="{StaticResource NameFont}" FontWeight="ExtraBold" FontSize="27" Foreground="White"
+                 VerticalAlignment="Center" Margin="24,0,14,3"/>
+      <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,10,0">
+        <ListBox x:Name="nav" Background="Transparent" BorderThickness="0" Padding="0" Foreground="{StaticResource Pale}"
+                 WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="What to name"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Person">Person</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Household">Household</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Avel">Avel</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Settlement">Settlement</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Landscape">Landscape</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Institution">Institution</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Ceremony">Ceremony</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Saved" Margin="20,0,0,0">Saved</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Look up">Look up</ListBoxItem>
+        </ListBox>
+      </Viewbox>
     </DockPanel>
 
-    <DockPanel Grid.Column="1" Margin="36,24,0,0">
-      <StackPanel DockPanel.Dock="Top" Margin="0,0,36,0">
-        <TextBlock x:Name="heading" FontSize="22" FontWeight="SemiBold"/>
-        <TextBlock x:Name="blurb" Foreground="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,3,0,18"/>
-        <WrapPanel>
-          <StackPanel x:Name="traditionField" Style="{StaticResource Field}">
-            <TextBlock Style="{StaticResource FieldLabel}">Tradition</TextBlock>
-            <ComboBox x:Name="tradition" Width="150" AutomationProperties.Name="Tradition"/>
+    <DockPanel DockPanel.Dock="Bottom" MinHeight="98">
+      <Button x:Name="generate" DockPanel.Dock="Right" Style="{StaticResource Primary}" IsDefault="True">Generate</Button>
+      <Button x:Name="copyAll" DockPanel.Dock="Right" Style="{StaticResource Primary}">Copy all</Button>
+      <StackPanel VerticalAlignment="Center" Margin="24,10,16,12">
+        <WrapPanel TextElement.FontSize="19">
+          <TextBlock x:Name="show" Style="{StaticResource Word}">Show</TextBlock>
+          <ComboBox x:Name="count" FontSize="19" Margin="0,0,6,4" AutomationProperties.Name="How many"/>
+          <ComboBox x:Name="tradition" FontSize="19" Margin="0,0,6,4" AutomationProperties.Name="Tradition"/>
+          <ComboBox x:Name="form" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Full name"/>
+          <TextBlock x:Name="noun" Style="{StaticResource Word}"/>
+          <StackPanel x:Name="associationField" Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Word}">,</TextBlock>
+            <ComboBox x:Name="association" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Association"/>
+            <TextBlock Style="{StaticResource Word}">,</TextBlock>
           </StackPanel>
-          <StackPanel x:Name="associationField" Style="{StaticResource Field}">
-            <TextBlock Style="{StaticResource FieldLabel}">Association</TextBlock>
-            <ComboBox x:Name="association" Width="158" AutomationProperties.Name="Association"/>
+          <StackPanel x:Name="kindField" Orientation="Horizontal">
+            <ComboBox x:Name="kind" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Type"/>
+            <TextBlock Style="{StaticResource Word}">,</TextBlock>
           </StackPanel>
-          <StackPanel x:Name="formField" Style="{StaticResource Field}">
-            <TextBlock Style="{StaticResource FieldLabel}">Full name</TextBlock>
-            <ComboBox x:Name="form" Width="204" AutomationProperties.Name="Full name"/>
+          <StackPanel x:Name="startsField" Orientation="Horizontal">
+            <TextBlock x:Name="startsLabel" Style="{StaticResource Word}"/>
+            <Grid Margin="0,0,0,4">
+              <TextBlock x:Name="startsHint" FontSize="{Binding FontSize, ElementName=starts}" Foreground="White"
+                         Margin="2,0,0,2" VerticalAlignment="Center" IsHitTestVisible="False"/>
+              <TextBox x:Name="starts" MaxLength="40" MaxWidth="420" AutomationProperties.LabeledBy="{Binding ElementName=startsLabel}"/>
+            </Grid>
+            <TextBlock x:Name="startsComma" Style="{StaticResource Word}">,</TextBlock>
           </StackPanel>
-          <StackPanel x:Name="kindField" Style="{StaticResource Field}">
-            <TextBlock Style="{StaticResource FieldLabel}">Type</TextBlock>
-            <ComboBox x:Name="kind" Width="190" AutomationProperties.Name="Type"/>
-          </StackPanel>
-          <StackPanel x:Name="startsField" Style="{StaticResource Field}">
-            <TextBlock x:Name="startsLabel" Style="{StaticResource FieldLabel}"/>
-            <TextBox x:Name="starts" MaxLength="40"
-                     AutomationProperties.LabeledBy="{Binding ElementName=startsLabel}"/>
-          </StackPanel>
-          <StackPanel x:Name="countField" Style="{StaticResource Field}">
-            <TextBlock Style="{StaticResource FieldLabel}">How many</TextBlock>
-            <ComboBox x:Name="count" Width="68" AutomationProperties.Name="How many"/>
-          </StackPanel>
+          <ComboBox x:Name="skip" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Saved names"/>
         </WrapPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,2,0,16">
-          <Button x:Name="generate" Style="{StaticResource Primary}" IsDefault="True" Margin="0,0,18,0">Generate</Button>
-          <Button x:Name="copyAll" Style="{StaticResource Primary}">Copy all</Button>
-          <CheckBox x:Name="skip" IsChecked="True" VerticalAlignment="Center" VerticalContentAlignment="Center"
-                    FocusVisualStyle="{StaticResource Focus}">Skip saved names</CheckBox>
-        </StackPanel>
+        <TextBlock x:Name="status" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
       </StackPanel>
+    </DockPanel>
 
-      <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,11,36,13">
-        <Border.Style>
-          <Style TargetType="Border">
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding HasItems, ElementName=list}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-            </Style.Triggers>
-          </Style>
-        </Border.Style>
-        <TextBlock x:Name="status" Foreground="{StaticResource Quiet}" TextWrapping="Wrap"
-                   AutomationProperties.LiveSetting="Polite"/>
-      </Border>
-
-      <!-- With no results, the status message takes the place of the list. -->
-      <TextBlock DockPanel.Dock="Top" Text="{Binding Text, ElementName=status}" FontSize="16" TextWrapping="Wrap" Margin="0,10,36,0">
+    <Grid ClipToBounds="True">
+      <Image x:Name="before" Stretch="Fill"/>
+      <!-- With no results, the status message takes the place of the bands. -->
+      <TextBlock Text="{Binding Text, ElementName=status}" FontFamily="{StaticResource NameFont}" FontWeight="ExtraBold" FontSize="40" LineHeight="44"
+                 Foreground="White" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="24">
         <TextBlock.Style>
           <Style TargetType="TextBlock">
             <Setter Property="Visibility" Value="Collapsed"/>
@@ -299,60 +379,17 @@
           </Style>
         </TextBlock.Style>
       </TextBlock>
-
-      <ItemsControl x:Name="list" Focusable="False" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
-        <ItemsControl.Template>
-          <ControlTemplate TargetType="ItemsControl">
-            <ScrollViewer CanContentScroll="True" Focusable="False" VerticalScrollBarVisibility="Auto">
+      <ListBox x:Name="list" Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource Band}"
+               IsTextSearchEnabled="False" KeyboardNavigation.TabNavigation="Continue" AutomationProperties.Name="Names"
+               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.ScrollUnit="Pixel">
+        <ListBox.Template>
+          <ControlTemplate TargetType="ListBox">
+            <ScrollViewer CanContentScroll="True" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
               <ItemsPresenter/>
             </ScrollViewer>
           </ControlTemplate>
-        </ItemsControl.Template>
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,10,0,12" Margin="0,0,25,0">
-              <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
-                  <Button Tag="short" AutomationProperties.Name="{Binding ShortForm, StringFormat=Copy {0}}">
-                    <Button.Style>
-                      <Style TargetType="Button" BasedOn="{StaticResource Quietly}">
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding ShortForm}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Button.Style>
-                    <TextBlock Text="{Binding ShortForm, StringFormat=Copy “{0}”}"/>
-                  </Button>
-                  <Button Tag="copy" Style="{StaticResource Quietly}" Content="Copy"
-                          Visibility="{Binding CanCopy, Converter={StaticResource Shown}}"
-                          AutomationProperties.Name="{Binding Text, StringFormat=Copy {0}}"/>
-                  <Button Tag="save" AutomationProperties.Name="{Binding SaveLabel}" MinWidth="76"
-                          AutomationProperties.HelpText="{Binding Text}">
-                    <Button.Style>
-                      <!-- Hidden, not collapsed, so Copy stays in the same column on every row. -->
-                      <Style TargetType="Button" BasedOn="{StaticResource Quietly}">
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding CanSave}" Value="False"><Setter Property="Visibility" Value="Hidden"/></DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Button.Style>
-                    <TextBlock Text="{Binding SaveLabel}"/>
-                  </Button>
-                </StackPanel>
-                <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Text}" FontSize="{Binding Size}" FontFamily="{StaticResource NameFont}"
-                             TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding Note}" Style="{StaticResource HideEmpty}" Foreground="{StaticResource Ink}" Margin="0,1,0,2"/>
-                  <TextBlock Text="{Binding Detail}" Style="{StaticResource HideEmpty}" FontSize="13"/>
-                </StackPanel>
-              </DockPanel>
-            </Border>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </DockPanel>
-  </Grid>
+        </ListBox.Template>
+      </ListBox>
+    </Grid>
+  </DockPanel>
 </Window>
