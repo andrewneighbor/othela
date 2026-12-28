@@ -59,6 +59,14 @@ static class Check
             "a listed pair is kept apart while there is another choice");
         var ava = names.Eligible("shared", "", "", "").Where(r => names.Ending(r) == "ava").ToList();
         That(names.Draw(ava, 20, "").Count == 20, "one shared ending still fills a list");
+        var bank = names.Eligible("shared", "", "", "");
+        foreach (var count in new[] { 1, 5, 20 })
+            That(Enumerable.Range(0, 200).All(i =>
+            {
+                var households = names.Draw(bank, count, "");
+                return names.Draw(bank, count, "", households).Zip(households, (x, y) => names.Ending(x) != names.Ending(y)).All(ok => ok);
+            }), "household and Avel endings differ within a person");
+        That(names.Draw(ava, 5, "", ava.Take(5).ToList()).Count == 5, "an Avel may match its household with no other choice");
 
         That(names.Search("saldera")[0].name == "Sald\u00e9ra", "search ignores accents");
         That(names.Search("draft").Count == 0, "editorial status stays out of search");

@@ -17,7 +17,7 @@ using System.Windows.Media.Imaging;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -382,7 +382,7 @@ class App
 
         var shared = names.Eligible("shared", "", "", "");
         var households = person && Value(form) != "" ? names.Draw(shared, rows.Count, "") : null;
-        var aveli = person && Value(form) == "avel" ? names.Draw(shared, rows.Count, "") : null;
+        var aveli = person && Value(form) == "avel" ? names.Draw(shared, rows.Count, "", households) : null;
 
         return rows.Select((r, i) =>
         {

@@ -79,14 +79,17 @@ public class Names
 
     // A row appears at most once per draw. Each slot is drawn from the rows that repeat the
     // recent results least, all with an equal chance. With a lean, the association group is
-    // chosen first, using the weights in settings.json.
-    public List<Row> Draw(List<Row> eligible, int count, string lean)
+    // chosen first, using the weights in settings.json. Names in beside appear next to the drawn
+    // name in the same slot, so each slot avoids repeating those as well.
+    public List<Row> Draw(List<Row> eligible, int count, string lean, List<Row> beside = null)
     {
         var left = eligible.ToList();
         var drawn = new List<Row>();
         while (drawn.Count < count && left.Count > 0)
         {
-            var varied = LeastRepetitive(left, drawn);
+            var recent = drawn.Skip(drawn.Count - (variety.window - 1)).ToList();
+            if (beside != null) recent.Add(beside[drawn.Count]);
+            var varied = LeastRepetitive(left, recent);
             var from = lean == "" ? varied : LeanGroup(varied, settings.personal_optional_preferences[lean]);
             var row = from[random.Next(from.Count)];
             drawn.Add(row);
@@ -97,9 +100,8 @@ public class Names
 
     // Prefers, in this order: no pair listed in variety.json, a new ending, and for people no
     // second -en or -én. These are preferences only, so a small selection still fills the list.
-    List<Row> LeastRepetitive(List<Row> left, List<Row> drawn)
+    List<Row> LeastRepetitive(List<Row> left, List<Row> recent)
     {
-        var recent = drawn.Skip(drawn.Count - (variety.window - 1)).ToList();
         if (recent.Count == 0) return left;
         var endings = new HashSet<string>(recent.Select(Ending));
         var recentEn = recent.Any(EndsInEn);
