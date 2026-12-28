@@ -4,6 +4,10 @@
 
 A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 250 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
+## Download
+
+[Download Othela.exe](https://github.com/andrewneighbor/othela/releases/latest/download/Othela.exe) and double-click it. The file is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+
 ## Using it
 
 Open `Othela.exe`, choose what you are naming, and press **Generate** or Enter. Changing a filter draws again.
