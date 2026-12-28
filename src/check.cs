@@ -42,6 +42,22 @@ static class Check
         That(masculine > 12600 && masculine < 13400, "masculine lean is about 65%, got " + masculine / 200.0);
         That(names.Draw(people, 1000, "neutral").Count == people.Count, "a lean still reaches every name");
 
+        foreach (var pool in new[] { "personal", "shared", "settlement", "geography", "institution", "ceremonial" })
+        {
+            var all = names.Eligible(pool, "", "", "");
+            That(Enumerable.Range(0, 200).All(i => names.Draw(all, 5, "").Select(names.Ending).Distinct().Count() == 5),
+                pool + " lists of five repeat no ending");
+        }
+        That(Enumerable.Range(0, 200).All(i => names.Draw(people, 5, "").Count(r => Names.Plain(r.name).EndsWith("en")) < 2),
+            "at most one -en in five people");
+        var ranges = new[] { "geography-049", "geography-060" }.Select(id => names.ById[id]).ToList();
+        That(names.Draw(ranges, 2, "").Count == 2, "a listed pair still fills a list with no other choice");
+        ranges.Add(names.Eligible("geography", "", "", "voleth").Single());
+        That(Enumerable.Range(0, 200).Select(i => names.Draw(ranges, 3, "")).All(d => d[0].name == "Voleth" || d[1].name == "Voleth"),
+            "a listed pair is kept apart while there is another choice");
+        var ava = names.Eligible("shared", "", "", "").Where(r => names.Ending(r) == "ava").ToList();
+        That(names.Draw(ava, 20, "").Count == 20, "one shared ending still fills a list");
+
         That(names.Search("saldera")[0].name == "Sald\u00e9ra", "search ignores accents");
         That(names.Search("draft").Count == 0, "editorial status stays out of search");
 

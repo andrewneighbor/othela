@@ -22,11 +22,25 @@ public class Settings
     public Dictionary<string, int[]> personal_optional_preferences;
 }
 
+public class Pair
+{
+    public string a, b;
+}
+
+public class Variety
+{
+    public int window, ending_length;
+    public string extra_personal_ending;
+    public Pair[] pairs;
+}
+
 public class Names
 {
     public readonly List<Row> Rows;
     public readonly Dictionary<string, Row> ById;
     readonly Settings settings;
+    readonly Variety variety;
+    readonly HashSet<string> apart;
     readonly Random random;
 
     public Names(Random random)
@@ -34,6 +48,8 @@ public class Names
         this.random = random;
         Rows = new JavaScriptSerializer().Deserialize<List<Row>>(Resource("catalog.json"));
         settings = new JavaScriptSerializer().Deserialize<Settings>(Resource("settings.json"));
+        variety = new JavaScriptSerializer().Deserialize<Variety>(Resource("variety.json"));
+        apart = new HashSet<string>(variety.pairs.SelectMany(p => new[] { p.a + " " + p.b, p.b + " " + p.a }));
         ById = Rows.ToDictionary(r => r.id);
     }
 
@@ -61,20 +77,47 @@ public class Names
             && Plain(r.name).StartsWith(start, StringComparison.Ordinal)).ToList();
     }
 
-    // Every row has an equal chance and appears at most once per draw. With a lean, the
-    // association group is chosen first, using the weights in settings.json.
+    // A row appears at most once per draw. Each slot is drawn from the rows that repeat the
+    // recent results least, all with an equal chance. With a lean, the association group is
+    // chosen first, using the weights in settings.json.
     public List<Row> Draw(List<Row> eligible, int count, string lean)
     {
         var left = eligible.ToList();
         var drawn = new List<Row>();
         while (drawn.Count < count && left.Count > 0)
         {
-            var from = lean == "" ? left : LeanGroup(left, settings.personal_optional_preferences[lean]);
+            var varied = LeastRepetitive(left, drawn);
+            var from = lean == "" ? varied : LeanGroup(varied, settings.personal_optional_preferences[lean]);
             var row = from[random.Next(from.Count)];
             drawn.Add(row);
             left.Remove(row);
         }
         return drawn;
+    }
+
+    // Prefers, in this order: no pair listed in variety.json, a new ending, and for people no
+    // second -en or -én. These are preferences only, so a small selection still fills the list.
+    List<Row> LeastRepetitive(List<Row> left, List<Row> drawn)
+    {
+        var recent = drawn.Skip(drawn.Count - (variety.window - 1)).ToList();
+        if (recent.Count == 0) return left;
+        var endings = new HashSet<string>(recent.Select(Ending));
+        var recentEn = recent.Any(EndsInEn);
+        return left.GroupBy(r => (recent.Any(d => apart.Contains(r.id + " " + d.id)) ? 4 : 0)
+                + (endings.Contains(Ending(r)) ? 2 : 0) + (recentEn && EndsInEn(r) ? 1 : 0))
+            .OrderBy(g => g.Key).First().ToList();
+    }
+
+    public string Ending(Row r)
+    {
+        var name = Plain(r.name);
+        return name.Substring(Math.Max(0, name.Length - variety.ending_length));
+    }
+
+    bool EndsInEn(Row r)
+    {
+        return (r.pool == "personal" || r.pool == "context")
+            && Plain(r.name).EndsWith(variety.extra_personal_ending, StringComparison.Ordinal);
     }
 
     List<Row> LeanGroup(List<Row> rows, int[] weights)

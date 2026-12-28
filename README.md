@@ -10,7 +10,7 @@ A Windows application that draws names from the Othéla naming database. It is o
 
 ## Using it
 
-Open `Othela.exe`, choose what you are naming, and press **Generate** or Enter. Changing a filter draws again.
+Open `Othela.exe`, choose what you are naming, and press **Generate** or Enter. Changing a filter draws again. A list avoids look-alike names and repeated endings while there are other choices.
 
 - **Person, Household, Avel, Settlement** name people, their families and the places they live.
 - **Landscape, Institution, Title or ceremony** come with a short description of each name.
@@ -26,6 +26,7 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 | Path | Contents |
 |---|---|
 | `data/` | `catalog.json` and `settings.json` from the Othéla Naming Package 1.0, with the catalog expanded to edition 1.1 |
+| `data/variety.json` | Look-alike names and endings to keep apart in a list |
 | `src/Names.cs` | Drawing rules, search and saved names |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `src/check.cs` | Checks that run before each build |

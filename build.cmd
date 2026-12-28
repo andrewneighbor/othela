@@ -3,7 +3,7 @@ rem Builds dist\Othela.exe with the C# compiler that ships with Windows. Nothing
 setlocal
 cd /d "%~dp0"
 set NET=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319
-set CSC="%NET%\csc.exe" /nologo /codepage:65001 /optimize+ /r:System.Web.Extensions.dll /res:data\catalog.json,catalog.json /res:data\settings.json,settings.json
+set CSC="%NET%\csc.exe" /nologo /codepage:65001 /optimize+ /r:System.Web.Extensions.dll /res:data\catalog.json,catalog.json /res:data\settings.json,settings.json /res:data\variety.json,variety.json
 if not exist dist mkdir dist
 
 %CSC% /out:"%TEMP%\othela-check.exe" src\Names.cs src\check.cs || exit /b 1

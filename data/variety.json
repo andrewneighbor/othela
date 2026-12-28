@@ -1,0 +1,335 @@
+{
+  "window": 5,
+  "ending_length": 3,
+  "extra_personal_ending": "en",
+  "pairs": [
+    {
+      "pool": "personal",
+      "a": "personal-004",
+      "b": "personal-006",
+      "name_a": "Avoral",
+      "name_b": "Avorél",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-005",
+      "b": "personal-006",
+      "name_a": "Avoren",
+      "name_b": "Avorél",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-014",
+      "b": "personal-015",
+      "name_a": "Lomel",
+      "name_b": "Lomen",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-014",
+      "b": "personal-106",
+      "name_a": "Lomel",
+      "name_b": "Loméla",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-020",
+      "b": "personal-035",
+      "name_a": "Nela",
+      "name_b": "Vela",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-020",
+      "b": "personal-115",
+      "name_a": "Nela",
+      "name_b": "Nelo",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-026",
+      "b": "personal-027",
+      "name_a": "Pera",
+      "name_b": "Peral",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-030",
+      "b": "personal-031",
+      "name_a": "Surael",
+      "name_b": "Sural",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-034",
+      "b": "personal-129",
+      "name_a": "Tovi",
+      "name_b": "Tovo",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-052",
+      "b": "personal-053",
+      "name_a": "Mireva",
+      "name_b": "Mireval",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-056",
+      "b": "personal-057",
+      "name_a": "Ladisé",
+      "name_b": "Ladisen",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-058",
+      "b": "personal-059",
+      "name_a": "Noreli",
+      "name_b": "Norela",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-083",
+      "b": "personal-085",
+      "name_a": "Odané",
+      "name_b": "Odanen",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-038",
+      "b": "shared-087",
+      "name_a": "Veranaré",
+      "name_b": "Veranoré",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-042",
+      "b": "shared-090",
+      "name_a": "Aldeli",
+      "name_b": "Aldeti",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-043",
+      "b": "shared-086",
+      "name_a": "Cendeli",
+      "name_b": "Cendél",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-051",
+      "b": "shared-072",
+      "name_a": "Meridén",
+      "name_b": "Meridél",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-057",
+      "b": "shared-088",
+      "name_a": "Cendoran",
+      "name_b": "Cendaran",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-060",
+      "b": "shared-077",
+      "name_a": "Cendaré",
+      "name_b": "Cendoré",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-061",
+      "b": "shared-072",
+      "name_a": "Merideli",
+      "name_b": "Meridél",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-066",
+      "b": "shared-085",
+      "name_a": "Valteli",
+      "name_b": "Valteti",
+      "same_kind": true
+    },
+    {
+      "pool": "settlement",
+      "a": "settlement-004",
+      "b": "settlement-016",
+      "name_a": "Orsén",
+      "name_b": "Torsén",
+      "same_kind": true
+    },
+    {
+      "pool": "settlement",
+      "a": "settlement-010",
+      "b": "settlement-012",
+      "name_a": "Caldrés",
+      "name_b": "Aldrés",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-031",
+      "b": "personal-145",
+      "name_a": "Sural",
+      "name_b": "Seril",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-043",
+      "b": "personal-372",
+      "name_a": "Alunor",
+      "name_b": "Alinar",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-059",
+      "b": "personal-484",
+      "name_a": "Norela",
+      "name_b": "Nerila",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-067",
+      "b": "shared-187",
+      "name_a": "Saroré",
+      "name_b": "Siraré",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-233",
+      "b": "personal-432",
+      "name_a": "Nivenor",
+      "name_b": "Nevenar",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-217",
+      "b": "shared-224",
+      "name_a": "Livenaré",
+      "name_b": "Levanaré",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-262",
+      "b": "shared-274",
+      "name_a": "Eravaran",
+      "name_b": "Eravorén",
+      "same_kind": true
+    },
+    {
+      "pool": "geography",
+      "a": "geography-049",
+      "b": "geography-060",
+      "name_a": "Levanvar",
+      "name_b": "Lavinvar",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-021",
+      "b": "personal-263",
+      "name_a": "Neravi",
+      "name_b": "Nevari",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-027",
+      "b": "personal-386",
+      "name_a": "Peral",
+      "name_b": "Parél",
+      "same_kind": true
+    },
+    {
+      "pool": "geography",
+      "a": "geography-041",
+      "b": "geography-104",
+      "name_a": "Ilvarén",
+      "name_b": "Alviren",
+      "same_kind": false
+    },
+    {
+      "pool": "personal",
+      "a": "personal-225",
+      "b": "personal-395",
+      "name_a": "Rovana",
+      "name_b": "Ravano",
+      "same_kind": true
+    },
+    {
+      "pool": "shared",
+      "a": "shared-196",
+      "b": "shared-229",
+      "name_a": "Veravel",
+      "name_b": "Revavel",
+      "same_kind": true
+    },
+    {
+      "pool": "geography",
+      "a": "geography-076",
+      "b": "geography-114",
+      "name_a": "Aneléra",
+      "name_b": "Aneréla",
+      "same_kind": false
+    },
+    {
+      "pool": "geography",
+      "a": "geography-104",
+      "b": "geography-135",
+      "name_a": "Alviren",
+      "name_b": "Arvilén",
+      "same_kind": false
+    },
+    {
+      "pool": "geography",
+      "a": "geography-175",
+      "b": "geography-246",
+      "name_a": "Ilvenés",
+      "name_b": "Livenés",
+      "same_kind": false
+    },
+    {
+      "pool": "personal",
+      "a": "personal-128",
+      "b": "personal-072",
+      "name_a": "Omalivira",
+      "name_b": "Omaliva",
+      "same_kind": true
+    },
+    {
+      "pool": "personal",
+      "a": "personal-128",
+      "b": "personal-073",
+      "name_a": "Omalivira",
+      "name_b": "Omaliven",
+      "same_kind": true
+    }
+  ]
+}
