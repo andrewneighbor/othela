@@ -21,7 +21,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.1.1.0")]
+[assembly: AssemblyVersion("2.1.2.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -586,7 +586,7 @@ class App
             }).ToList();
         }
 
-        var family = Value(form) == "family";
+        var family = person && Value(form) == "family";
         var parts = !person || Value(form) == "" ? 1 : Value(form) == "household" ? 2 : 3;
         var wanted = int.Parse(Value(count));
         // With nothing left to vary, every name in the list would be the same.
