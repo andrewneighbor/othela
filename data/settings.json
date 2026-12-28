@@ -1,0 +1,50 @@
+{
+  "version": "1.0",
+  "default_pools": [
+    "personal",
+    "shared",
+    "settlement"
+  ],
+  "context_pool": "context",
+  "proposal_pools": [
+    "geography",
+    "institution",
+    "ceremonial"
+  ],
+  "lookup_only": [
+    "gazetteer",
+    "reference",
+    "excluded"
+  ],
+  "role_to_pool": {
+    "household": "shared",
+    "avel": "shared"
+  },
+  "draw": "uniform_by_row",
+  "allow_unlisted_pairs": false,
+  "favorite_multiplier": 1,
+  "empty_result": null,
+  "spelling": "NFC",
+  "personal_optional_preferences": {
+    "masculine": [
+      65,
+      30,
+      5
+    ],
+    "neutral": [
+      15,
+      70,
+      15
+    ],
+    "feminine": [
+      5,
+      30,
+      65
+    ]
+  },
+  "association_order": [
+    "masculine",
+    "neutral",
+    "feminine"
+  ]
+}

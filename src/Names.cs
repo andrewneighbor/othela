@@ -1,0 +1,143 @@
+// Catalog, drawing rules and saved names. No interface code, so check.cs can test it alone.
+// Written in C# 5, the newest version the compiler included with Windows accepts.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Web.Script.Serialization;
+
+public class Row
+{
+    public string id, pool, kind, name, label, alias, note, root, ending;
+    public string association, family, related_id, source, access, near;
+    public bool favorite;
+}
+
+public class Settings
+{
+    public string[] association_order;
+    public Dictionary<string, int[]> personal_optional_preferences;
+}
+
+public class Names
+{
+    public readonly List<Row> Rows;
+    public readonly Dictionary<string, Row> ById;
+    readonly Settings settings;
+    readonly Random random;
+
+    public Names(Random random)
+    {
+        this.random = random;
+        Rows = new JavaScriptSerializer().Deserialize<List<Row>>(Resource("catalog.json"));
+        settings = new JavaScriptSerializer().Deserialize<Settings>(Resource("settings.json"));
+        ById = Rows.ToDictionary(r => r.id);
+    }
+
+    public static string Resource(string name)
+    {
+        using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(name)))
+            return reader.ReadToEnd();
+    }
+
+    // Lower case without accents, so "sel" finds "Sélvora".
+    public static string Plain(string s)
+    {
+        return new string(s.Normalize(NormalizationForm.FormD)
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+            .ToArray()).ToLowerInvariant();
+    }
+
+    // Lookup records are filtered out here as well, so no caller can draw one.
+    public List<Row> Eligible(string pool, string kind, string association, string startsWith)
+    {
+        var start = Plain(startsWith.Trim());
+        return Rows.Where(r => r.access != "lookup" && r.pool == pool
+            && (kind == "" || r.kind == kind)
+            && (association == "" || r.association == association)
+            && Plain(r.name).StartsWith(start, StringComparison.Ordinal)).ToList();
+    }
+
+    // Every row has an equal chance and appears at most once per draw. With a lean, the
+    // association group is chosen first, using the weights in settings.json.
+    public List<Row> Draw(List<Row> eligible, int count, string lean)
+    {
+        var left = eligible.ToList();
+        var drawn = new List<Row>();
+        while (drawn.Count < count && left.Count > 0)
+        {
+            var from = lean == "" ? left : LeanGroup(left, settings.personal_optional_preferences[lean]);
+            var row = from[random.Next(from.Count)];
+            drawn.Add(row);
+            left.Remove(row);
+        }
+        return drawn;
+    }
+
+    List<Row> LeanGroup(List<Row> rows, int[] weights)
+    {
+        var groups = settings.association_order
+            .Select((a, i) => new { Weight = weights[i], Rows = rows.Where(r => r.association == a).ToList() })
+            .Where(g => g.Rows.Count > 0).ToList();
+        var roll = random.Next(groups.Sum(g => g.Weight));
+        foreach (var g in groups)
+        {
+            if (roll < g.Weight) return g.Rows;
+            roll -= g.Weight;
+        }
+        throw new InvalidOperationException("Rows without a known association cannot lean.");
+    }
+
+    // Names that begin with the query come first, then names containing it, then notes.
+    public List<Row> Search(string query)
+    {
+        var q = Plain(query.Trim());
+        return Rows.Select(r => new { Row = r, Name = Plain(r.name), Label = Plain(r.label) })
+            .Select(x => new
+            {
+                x.Row,
+                x.Name,
+                Rank = x.Name.StartsWith(q, StringComparison.Ordinal) ? 0
+                    : x.Name.Contains(q) || x.Label.Contains(q) ? 1
+                    : Plain(x.Row.kind + " " + x.Row.note + " " + x.Row.association).Contains(q) ? 2 : 3
+            })
+            .Where(x => x.Rank < 3).OrderBy(x => x.Rank).ThenBy(x => x.Name, StringComparer.Ordinal)
+            .Select(x => x.Row).ToList();
+    }
+}
+
+public class SavedName
+{
+    public string Role, Ids, Text;
+}
+
+// One tab-separated line per saved name: role, record IDs, full text.
+public class SavedNames
+{
+    readonly string path;
+
+    public SavedNames(string path) { this.path = path; }
+
+    public List<SavedName> Load()
+    {
+        if (!File.Exists(path)) return new List<SavedName>();
+        return File.ReadAllLines(path).Select(l => l.Split('\t')).Where(p => p.Length == 3)
+            .Select(p => new SavedName { Role = p[0], Ids = p[1], Text = p[2] }).ToList();
+    }
+
+    // Reads the file again before each change, so two open windows do not erase each other's names.
+    public void Set(SavedName name, bool saved)
+    {
+        var all = Load();
+        all.RemoveAll(s => s.Role == name.Role && s.Text == name.Text);
+        if (saved) all.Add(name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        var temp = path + ".tmp";
+        File.WriteAllLines(temp, all.Select(s => s.Role + "\t" + s.Ids + "\t" + s.Text));
+        if (File.Exists(path)) File.Replace(temp, path, null);
+        else File.Move(temp, path);
+    }
+}

@@ -1,0 +1,60 @@
+// Run by build.cmd before the application is built. A failed check stops the build.
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+static class Check
+{
+    static void That(bool ok, string what)
+    {
+        if (!ok) { Console.Error.WriteLine("FAILED: " + what); Environment.Exit(1); }
+    }
+
+    static void Main()
+    {
+        var names = new Names(new Random(1));
+
+        foreach (var r in names.Rows)
+        {
+            That(r.name == r.name.Normalize(NormalizationForm.FormC), r.id + " is not NFC");
+            That(r.related_id == "" || names.ById.ContainsKey(r.related_id), r.id + " related_id");
+            That(r.near.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).All(names.ById.ContainsKey), r.id + " near");
+        }
+
+        foreach (var pool in new[] { "personal", "context", "shared", "settlement", "geography", "institution", "ceremonial" })
+        {
+            var all = names.Eligible(pool, "", "", "");
+            That(all.Count > 0 && all.Count == names.Rows.Count(r => r.pool == pool), pool + " pool size");
+            var drawn = names.Draw(all, 1000, "");
+            That(drawn.Count == all.Count && drawn.Distinct().Count() == all.Count, pool + " draws each row once");
+        }
+        foreach (var pool in new[] { "gazetteer", "reference", "excluded" })
+            That(names.Eligible(pool, "", "", "").Count == 0, pool + " must never be drawn");
+
+        var s = names.Eligible("settlement", "", "", "sel");
+        That(s.Any(r => r.name == "S\u00e9lvora"), "starting letters ignore accents");
+        That(names.Eligible("personal", "", "feminine", "").All(r => r.association == "feminine"), "association is exact");
+        That(names.Draw(names.Eligible("settlement", "", "", "zzz"), 5, "").Count == 0, "no match returns nothing");
+
+        var people = names.Eligible("personal", "", "", "");
+        var masculine = Enumerable.Range(0, 20000).Count(i => names.Draw(people, 1, "masculine")[0].association == "masculine");
+        That(masculine > 12600 && masculine < 13400, "masculine lean is about 65%, got " + masculine / 200.0);
+        That(names.Draw(people, 1000, "neutral").Count == people.Count, "a lean still reaches every name");
+
+        That(names.Search("saldera")[0].name == "Sald\u00e9ra", "search ignores accents");
+
+        var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "saved.txt");
+        var a = new SavedName { Role = "Person", Ids = "personal-001", Text = "Lis\u00e9" };
+        new SavedNames(file).Set(a, true);
+        new SavedNames(file).Set(new SavedName { Role = "Avel", Ids = "shared-001", Text = "Avel Edovar" }, true);
+        new SavedNames(file).Set(a, true);
+        That(new SavedNames(file).Load().Count == 2, "saving twice keeps one copy");
+        That(new SavedNames(file).Load().Any(x => x.Text == "Lis\u00e9"), "saved accents survive");
+        new SavedNames(file).Set(a, false);
+        That(new SavedNames(file).Load().Single().Text == "Avel Edovar", "removing a saved name");
+        Directory.Delete(Path.GetDirectoryName(file), true);
+
+        Console.WriteLine("Checks passed for " + names.Rows.Count + " records.");
+    }
+}
