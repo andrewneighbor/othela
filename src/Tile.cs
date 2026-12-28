@@ -2,9 +2,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 // One set of colors. A band takes its glaze from its place in the list, so neighbors never match.
 public class Glaze
@@ -207,6 +209,8 @@ public static class Tile
 // Names are set tighter than the typeface's own spacing. WPF cannot do that, so letters are placed one by one.
 public static class Lettering
 {
+    // The height of a capital and the distance between lines, at size 1.
+    public const double Capital = 0.7, Leading = 0.98;
     const double Tighten = 0.04;
     static readonly Typeface big = new Typeface(new FontFamily(new Uri("pack://application:,,,/"),
         "./fonts/#Bricolage Grotesque 96pt ExtraBold 14pt"), FontStyles.Normal, FontWeights.ExtraBold, FontStretches.Normal);
@@ -242,6 +246,24 @@ public static class Lettering
     // Width at size 1.
     public static double Width(string text) { return Enumerable.Range(0, text.Length).Sum(i => Advance(text, i)); }
 
+    // Sets a name on one or two lines, whichever is larger, and returns the size. The spare width is
+    // for the saved mark.
+    public static double Fit(string text, double room, double height, double spare, out string[] lines)
+    {
+        lines = new[] { text };
+        var size = Math.Min(height / 0.84, room / (Width(text) + spare));
+        var words = text.Split(' ');
+        for (var i = 1; i < words.Length; i++)
+        {
+            var split = new[] { string.Join(" ", words.Take(i)), string.Join(" ", words.Skip(i)) };
+            var longest = split.Max(l => Width(l));
+            var both = Math.Min(height / (0.84 + Leading), room / (longest + spare));
+            // Of two splits at the same size, the more even one reads better.
+            if (both > size || both == size && longest < lines.Max(l => Width(l))) { size = both; lines = split; }
+        }
+        return size;
+    }
+
     public static void Draw(DrawingContext dc, string text, double size, Brush brush, double x, double baseline)
     {
         for (var i = 0; i < text.Length; i++)
@@ -253,10 +275,49 @@ public static class Lettering
     }
 }
 
+// Pictures of a name to use outside the application.
+public static class Card
+{
+    const int Side = 1200;
+
+    // The name under a wall of its tiles, or one tile alone.
+    public static byte[] Png(Item item, bool withName)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            if (!withName) Tile.Draw(dc, item.Pattern, item.Glaze, new Point(), Side, 1, 1);
+            else
+            {
+                const double wall = 900, margin = 60;
+                dc.DrawRectangle(item.Glaze.Ground, null, new Rect(0, 0, Side, Side));
+                Tile.Draw(dc, item.Pattern, item.Glaze, new Point(), wall / 3, 4, 3);
+                string[] lines;
+                var size = Lettering.Fit(item.Text, Side - 2 * margin, Side - wall - 90, 0, out lines);
+                var baseline = (wall + Side - (lines.Length - 1) * Lettering.Leading * size + Lettering.Capital * size) / 2;
+                foreach (var line in lines)
+                {
+                    Lettering.Draw(dc, line, size, item.Glaze.Ink, margin - 0.05 * size, baseline);
+                    baseline += Lettering.Leading * size;
+                }
+            }
+        }
+        var picture = new RenderTargetBitmap(Side, Side, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(visual);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(picture));
+        using (var stream = new MemoryStream())
+        {
+            png.Save(stream);
+            return stream.ToArray();
+        }
+    }
+}
+
 // Draws one band: the name, its description and its tiles. The buttons sit on top, in Window.xaml.
 public class Face : FrameworkElement
 {
-    const double Left = 24, Gap = 28, Capital = 0.7, Leading = 0.98, Foot = 76;
+    const double Left = 24, Gap = 28, Capital = Lettering.Capital, Leading = Lettering.Leading, Foot = 76, Mark = 0.32;
 
     static DependencyProperty Add(string name, Type type, object value)
     {
@@ -267,6 +328,8 @@ public class Face : FrameworkElement
     public static readonly DependencyProperty ItemProperty = Add("Item", typeof(Item), null);
     public static readonly DependencyProperty OpenProperty = Add("Open", typeof(bool), false);
     public static readonly DependencyProperty SavedProperty = Add("Saved", typeof(bool), false);
+    // The group and note of a saved name can change while its band is on screen.
+    public static readonly DependencyProperty WordingProperty = Add("Wording", typeof(string), "");
     // The width left of the tiles, which limits the row of buttons.
     public static readonly DependencyProperty RoomProperty =
         DependencyProperty.Register("Room", typeof(double), typeof(Face), new PropertyMetadata(0.0));
@@ -274,6 +337,7 @@ public class Face : FrameworkElement
     public Item Item { get { return (Item)GetValue(ItemProperty); } set { SetValue(ItemProperty, value); } }
     public bool Open { get { return (bool)GetValue(OpenProperty); } set { SetValue(OpenProperty, value); } }
     public bool Saved { get { return (bool)GetValue(SavedProperty); } set { SetValue(SavedProperty, value); } }
+    public string Wording { get { return (string)GetValue(WordingProperty); } set { SetValue(WordingProperty, value); } }
     public double Room { get { return (double)GetValue(RoomProperty); } set { SetValue(RoomProperty, value); } }
 
     string[] lines;
@@ -302,28 +366,18 @@ public class Face : FrameworkElement
         var aside = Item.Tag != "" && !Open ? Lettering.Small(Item.Tag, 15, Brushes.Black).Width + 18 : 0;
 
         lines = new[] { Item.Text };
-        var area = height - Foot - (Item.Note != "" ? 28 : 0) - 20;
-        var tallest = Open ? area / 0.84 : height * (NoteBelow ? 0.52 : 0.8);
-        size = Math.Min(tallest, (room - aside) / Needs(Item.Text));
-        var words = Item.Text.Split(' ');
-        for (var i = 1; Open && i < words.Length; i++)
-        {
-            var split = new[] { string.Join(" ", words.Take(i)), string.Join(" ", words.Skip(i)) };
-            var longest = split.Max(l => Needs(l));
-            var both = Math.Min(area / (0.84 + Leading), room / longest);
-            // Of two splits at the same size, the more even one reads better.
-            if (both > size || both == size && longest < lines.Max(l => Needs(l))) { size = both; lines = split; }
-        }
+        size = Open ? Lettering.Fit(Item.Text, room, height - Foot - (Item.Note != "" ? 28 : 0) - 20, Mark, out lines)
+            : Math.Min(height * (NoteBelow ? 0.52 : 0.8), (room - aside) / Needs(Item.Text));
 
         var used = lines.Max(l => Needs(l)) * size + aside;
         if (NoteBelow) used = Math.Max(used, Lettering.Small(Item.Note, Open ? 18 : 15, Brushes.Black).Width);
-        if (Open && Item.Detail != "") used = Math.Max(used, Math.Min(room, 250 + Lettering.Small(Item.Detail, 16, Brushes.Black).Width));
+        if (Open) used = Math.Max(used, Math.Min(room, Item.Buttons + new[] { Item.Detail, Item.Link }.Max(t => Lettering.Small(t, 16, Brushes.Black).Width)));
         columns = bare ? 0 : Math.Max(fewest, Math.Min((int)(width * 0.5 / tile), (int)((width - Left - Gap - used) / tile)));
         Room = Math.Max(0, width - columns * tile - Left - 12);
     }
 
     // Includes the place of the saved mark, so saving a name does not move or resize it.
-    static double Needs(string line) { return Lettering.Width(line) + 0.32; }
+    static double Needs(string line) { return Lettering.Width(line) + Mark; }
 
     protected override void OnRender(DrawingContext dc)
     {

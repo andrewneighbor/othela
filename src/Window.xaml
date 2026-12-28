@@ -163,6 +163,87 @@
       </Style.Triggers>
     </Style>
 
+    <!-- Opens the names that belong with this one. -->
+    <Style x:Key="LinkOnBand" TargetType="Button" BasedOn="{StaticResource Plain}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{Binding Glaze.Ink}"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value="0.75"/></Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- A held part at the end of the sentence, and Undo. -->
+    <Style x:Key="Chip" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusWord}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource Yolk}" BorderThickness="0,0,0,2">
+              <ContentPresenter Margin="0,2,0,3"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource Plain}">
+      <Setter Property="Background" Value="{StaticResource Raised}"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#2F4A8C"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#6F82B4"/></Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="MenuChoice" TargetType="MenuItem">
+      <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="MenuItem">
+            <Border x:Name="b" Background="Transparent" Padding="14,7">
+              <DockPanel>
+                <TextBlock x:Name="check" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" FontSize="13" Text="&#xE73E;" Margin="20,0,0,0"
+                           VerticalAlignment="Center" Visibility="Collapsed"/>
+                <ContentPresenter ContentSource="Header"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="check" Property="Visibility" Value="Visible"/></Trigger>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{StaticResource Navy}"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Menu" TargetType="ContextMenu">
+      <Setter Property="ItemContainerStyle" Value="{StaticResource MenuChoice}"/>
+      <Setter Property="FontFamily" Value="pack://application:,,,/fonts/#Gabarito"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ContextMenu">
+            <Border Background="#F3F8F8" BorderBrush="{StaticResource Navy}" BorderThickness="2">
+              <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style x:Key="Caption" TargetType="Button">
       <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
       <Setter Property="Focusable" Value="False"/>
@@ -249,7 +330,7 @@
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
             <Grid Background="Transparent">
-              <o:Face x:Name="face" Item="{Binding}" Saved="{Binding Saved}" Height="{DynamicResource ClosedHeight}" VerticalAlignment="Top">
+              <o:Face x:Name="face" Item="{Binding}" Saved="{Binding Saved}" Wording="{Binding Wording}" Height="{DynamicResource ClosedHeight}" VerticalAlignment="Top">
                 <o:Face.CacheMode><BitmapCache SnapsToDevicePixels="True"/></o:Face.CacheMode>
               </o:Face>
               <StackPanel x:Name="quick" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed">
@@ -267,11 +348,21 @@
                 </Button>
                 <Button Tag="save" Style="{StaticResource OnBand}" Content="{Binding SaveLabel}"
                         Visibility="{Binding CanSave, Converter={StaticResource Shown}}" AutomationProperties.HelpText="{Binding Text}"/>
-                <TextBlock Text="{Binding Detail}" Foreground="{Binding Glaze.Ink}" FontSize="16" VerticalAlignment="Center" Margin="8,0,0,0"
-                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40"/>
+                <Button Tag="hold" Style="{StaticResource OnBand}" Content="{Binding HoldLabel}"
+                        Visibility="{Binding CanHold, Converter={StaticResource Shown}}" AutomationProperties.HelpText="Stays the same when you generate again"/>
+                <Button Tag="picture" Style="{StaticResource OnBand}" Content="Picture"
+                        Visibility="{Binding CanCopy, Converter={StaticResource Shown}}" AutomationProperties.HelpText="Save as a picture"/>
+                <StackPanel VerticalAlignment="Center" Margin="8,0,0,0">
+                  <TextBlock x:Name="detail" Text="{Binding Detail}" Foreground="{Binding Glaze.Ink}" FontSize="16"
+                             TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxHeight="40"/>
+                  <Button x:Name="link" Tag="link" Style="{StaticResource LinkOnBand}">
+                    <TextBlock x:Name="linkText" TextDecorations="Underline" TextTrimming="CharacterEllipsis"/>
+                  </Button>
+                </StackPanel>
               </DockPanel>
             </Grid>
             <ControlTemplate.Triggers>
+              <DataTrigger Binding="{Binding Detail}" Value=""><Setter TargetName="detail" Property="Visibility" Value="Collapsed"/></DataTrigger>
               <DataTrigger Binding="{Binding ShortForm}" Value=""><Setter TargetName="shortForm" Property="Visibility" Value="Collapsed"/></DataTrigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="quick" Property="Visibility" Value="Visible"/></Trigger>
               <Trigger Property="IsSelected" Value="True">
@@ -279,6 +370,11 @@
                 <Setter TargetName="face" Property="Height" Value="{DynamicResource OpenHeight}"/>
                 <Setter TargetName="quick" Property="Visibility" Value="Collapsed"/>
                 <Setter TargetName="full" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="linkText" Property="Text" Value="{Binding Link}"/>
+              </Trigger>
+              <Trigger SourceName="linkText" Property="Text" Value="">
+                <Setter TargetName="link" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="detail" Property="TextWrapping" Value="Wrap"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -333,14 +429,31 @@
 
     <DockPanel DockPanel.Dock="Bottom" MinHeight="98">
       <Button x:Name="generate" DockPanel.Dock="Right" Style="{StaticResource Primary}" IsDefault="True">Generate</Button>
-      <Button x:Name="copyAll" DockPanel.Dock="Right" Style="{StaticResource Primary}">Copy all</Button>
+      <Button x:Name="copyAll" DockPanel.Dock="Right" Style="{StaticResource Primary}" Width="190">Copy all</Button>
+      <Button x:Name="export" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="96" Margin="2,0,0,0">Export</Button>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="48" Margin="2,0,0,0" Command="NavigationCommands.BrowseForward"
+              ToolTip="Forward (Alt+Right)" AutomationProperties.Name="Forward">
+        <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="18" Text="&#xE72A;"/>
+      </Button>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="48" Command="NavigationCommands.BrowseBack"
+              ToolTip="Back to the names before (Alt+Left)" AutomationProperties.Name="Back">
+        <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="18" Text="&#xE72B;"/>
+      </Button>
       <StackPanel VerticalAlignment="Center" Margin="24,10,16,12">
-        <WrapPanel TextElement.FontSize="19">
+        <WrapPanel x:Name="sentence" TextElement.FontSize="19">
           <TextBlock x:Name="show" Style="{StaticResource Word}">Show</TextBlock>
+          <StackPanel x:Name="shelfField" Orientation="Horizontal">
+            <ComboBox x:Name="shelf" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Group to show"/>
+            <TextBlock Style="{StaticResource Word}">.</TextBlock>
+          </StackPanel>
           <ComboBox x:Name="count" FontSize="19" Margin="0,0,6,4" AutomationProperties.Name="How many"/>
           <ComboBox x:Name="tradition" FontSize="19" Margin="0,0,6,4" AutomationProperties.Name="Tradition"/>
           <ComboBox x:Name="form" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Full name"/>
           <TextBlock x:Name="noun" Style="{StaticResource Word}"/>
+          <StackPanel x:Name="scopeField" Orientation="Horizontal">
+            <ComboBox x:Name="scope" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Surroundings"/>
+            <TextBlock Style="{StaticResource Word}">,</TextBlock>
+          </StackPanel>
           <StackPanel x:Name="associationField" Orientation="Horizontal">
             <TextBlock Style="{StaticResource Word}">,</TextBlock>
             <ComboBox x:Name="association" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Association"/>
@@ -359,9 +472,34 @@
             </Grid>
             <TextBlock x:Name="startsComma" Style="{StaticResource Word}">,</TextBlock>
           </StackPanel>
-          <ComboBox x:Name="skip" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Saved names"/>
+          <StackPanel x:Name="skipField" Orientation="Horizontal">
+            <ComboBox x:Name="skip" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Saved names"/>
+            <TextBlock x:Name="skipComma" Style="{StaticResource Word}">,</TextBlock>
+          </StackPanel>
         </WrapPanel>
-        <TextBlock x:Name="status" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+        <WrapPanel x:Name="editField" TextElement.FontSize="19">
+          <TextBlock Style="{StaticResource Word}">The open name is in</TextBlock>
+          <StackPanel Orientation="Horizontal">
+            <ComboBox x:Name="group" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Group"/>
+            <Grid x:Name="newGroupField" Margin="6,0,0,4">
+              <TextBlock x:Name="newGroupHint" Foreground="White" Margin="2,0,0,2" VerticalAlignment="Center" IsHitTestVisible="False">its name</TextBlock>
+              <TextBox x:Name="newGroup" FontSize="19" MaxLength="40" MinWidth="120" MaxWidth="300" AutomationProperties.Name="New group"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Word}">,</TextBlock>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Word}">with the note</TextBlock>
+            <Grid Margin="0,0,0,4">
+              <TextBlock x:Name="noteHint" Foreground="White" Margin="2,0,0,2" VerticalAlignment="Center" IsHitTestVisible="False">anything you like</TextBlock>
+              <TextBox x:Name="note" FontSize="19" MaxLength="200" MinWidth="150" MaxWidth="420" AutomationProperties.Name="Note"/>
+            </Grid>
+          </StackPanel>
+        </WrapPanel>
+        <WrapPanel Margin="0,4,0,0">
+          <TextBlock x:Name="status" FontSize="15" TextWrapping="Wrap" Margin="0,0,10,0" AutomationProperties.LiveSetting="Polite"/>
+          <Button x:Name="undo" Style="{StaticResource Chip}" FontSize="15" Margin="0" Command="ApplicationCommands.Undo"
+                  ToolTip="Put back the last name you removed (Ctrl+Z)">Undo remove</Button>
+        </WrapPanel>
       </StackPanel>
     </DockPanel>
 

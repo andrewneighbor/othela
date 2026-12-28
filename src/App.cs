@@ -6,7 +6,9 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -14,10 +16,12 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -37,9 +41,16 @@ class Option
 // One band in the results. Properties, because WPF does not bind to fields.
 public class Item : INotifyPropertyChanged
 {
-    bool saved;
+    bool saved, held;
+    string link;
     public event PropertyChangedEventHandler PropertyChanged;
     public SavedName Name;
+    // The record of the name itself. A saved name may have none.
+    public Row Row;
+    // The records in this band that can be held, by the place they are held in.
+    public Dictionary<int, Row> Parts = new Dictionary<int, Row>();
+    // Found only when the band is open, because Look up lists every record.
+    public Func<string> FindLink;
     public string Text { get { return Name.Text; } }
     public string Detail { get; set; }
     public string Note { get; set; }
@@ -51,18 +62,39 @@ public class Item : INotifyPropertyChanged
     public Glaze Glaze { get; set; }
     public bool CanCopy { get; set; }
     public bool CanSave { get; set; }
+    public bool CanHold { get { return Parts.Count > 0; } }
     public string SaveLabel { get { return saved ? "Remove" : "Save"; } }
+    public string HoldLabel { get { return held ? "Release" : "Hold"; } }
+    public string Link { get { return link ?? (link = FindLink()); } }
+    public string Wording { get { return Tag + "\n" + Note; } }
     public string Spoken { get { return Text + (Tag == "" ? "" : ", " + Tag) + (saved ? ", saved" : ""); } }
-    public bool Saved
+    public bool Saved { get { return saved; } set { saved = value; Changed(); } }
+    public bool Held { get { return held; } set { held = value; Changed(); } }
+
+    // The width of the row of buttons in the open band.
+    public double Buttons
     {
-        get { return saved; }
-        set
+        get
         {
-            saved = value;
-            // An empty name means that every property may have changed.
-            if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs(""));
+            var labels = new[] { CanCopy ? "Copy" : "", ShortForm == "" ? "" : "Copy “" + ShortForm + "”",
+                CanSave ? "Remove" : "", CanHold ? "Release" : "", CanCopy ? "Picture" : "" };
+            return 32 + labels.Where(l => l != "").Sum(l => Lettering.Small(l, 17, Brushes.Black).Width + 44);
         }
     }
+
+    // An empty name means that every property may have changed.
+    void Changed() { if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("")); }
+}
+
+// One step in the history: the choices in the sentence and the names they gave.
+class View
+{
+    public string Role, Title = "", Starts = "", Status = "";
+    public string[] Choices;
+    public Dictionary<int, Row> Held = new Dictionary<int, Row>();
+    public List<Item> Items;
+    public int Open;
+    public bool Typed;
 }
 
 class App
@@ -85,6 +117,8 @@ class App
             Blurb = "Titles, epithets, artifacts, festivals, sacred sites and ceremonies." } },
         { "Saved", new Role { Blurb = "Kept on this computer." } },
         { "Look up", new Role { Blurb = "Search every record, including established places, reserved spellings and rejected names." } },
+        // Names that belong together, opened from a band. It has no tab.
+        { "Links", new Role() },
     };
 
     readonly Names names = new Names(new Random());
@@ -94,14 +128,27 @@ class App
     readonly Window window;
     readonly ListBox nav;
     readonly TextBlock noun, status, startsLabel, startsHint;
-    readonly ComboBox tradition, association, form, kind, count, skip;
-    readonly TextBox starts;
-    readonly Button generate, copyAll;
+    readonly ComboBox tradition, association, form, scope, kind, count, skip, shelf, group;
+    // The choices that a step in the history remembers.
+    readonly ComboBox[] choices;
+    readonly TextBox starts, newGroup, note;
+    readonly Button generate;
+    readonly Panel sentence;
     readonly ListBox list;
     readonly Image before;
+    readonly List<UIElement> chips = new List<UIElement>();
+    readonly List<View> history = new List<View>();
+    // Names removed since the application started, with their places in the file.
+    readonly List<KeyValuePair<int, SavedName>> removed = new List<KeyValuePair<int, SavedName>>();
+    // No group can have this name, because groups are trimmed.
+    const string NewGroup = " ";
+    const string AllHeld = "Every part is held. Release one to draw it again.";
     string roleKey;
+    View view;
+    // The saved name whose group and note are in the sentence.
+    Item editing;
     bool filling;
-    int wipes;
+    int step = -1, wipes;
 
     [STAThread]
     static void Main()
@@ -122,14 +169,20 @@ class App
         tradition = Find<ComboBox>("tradition");
         association = Find<ComboBox>("association");
         form = Find<ComboBox>("form");
+        scope = Find<ComboBox>("scope");
+        shelf = Find<ComboBox>("shelf");
+        group = Find<ComboBox>("group");
+        newGroup = Find<TextBox>("newGroup");
+        note = Find<TextBox>("note");
+        sentence = Find<Panel>("sentence");
         kind = Find<ComboBox>("kind");
         count = Find<ComboBox>("count");
         starts = Find<TextBox>("starts");
         skip = Find<ComboBox>("skip");
         generate = Find<Button>("generate");
-        copyAll = Find<Button>("copyAll");
         list = Find<ListBox>("list");
         before = Find<Image>("before");
+        choices = new[] { tradition, association, form, scope, kind, count, skip, shelf };
 
         Fill(tradition, new Option("everyday", ""), new Option("older or noble", "Older or noble"),
             new Option("sacred or courtly", "Sacred or courtly"));
@@ -140,25 +193,57 @@ class App
         Fill(count, new Option("1", "1"), new Option("5", "5"), new Option("10", "10"), new Option("20", "20"));
         count.SelectedIndex = 1;
         Fill(skip, new Option("skipping saved names", "skip"), new Option("including saved names", ""));
-        FillForm(0);
+        FillForm();
+        FillShelf();
 
         foreach (var item in nav.Items.OfType<ListBoxItem>()) item.ToolTip = Roles[item.Tag.ToString()].Blurb;
-        nav.SelectionChanged += delegate { ShowRole(((ListBoxItem)nav.SelectedItem).Tag.ToString()); };
-        foreach (var box in new[] { tradition, association, form, kind, count, skip })
-            box.SelectionChanged += delegate { if (!filling) Refresh(true); };
+        nav.SelectionChanged += delegate
+        {
+            if (!filling && nav.SelectedItem != null) ShowRole(((ListBoxItem)nav.SelectedItem).Tag.ToString());
+        };
+        foreach (var box in choices)
+        {
+            // These choose the name itself, so a held name makes way.
+            var release = box == tradition || box == association;
+            box.SelectionChanged += delegate { if (!filling) Refresh(true, false, release); };
+        }
         starts.TextChanged += delegate
         {
             startsHint.Visibility = starts.Text == "" ? Visibility.Visible : Visibility.Hidden;
-            if (!filling) Refresh(false);
+            if (!filling) Refresh(false, true, true);
         };
         generate.Click += delegate { Refresh(true); };
-        copyAll.Click += delegate
+        Find<Button>("copyAll").Click += delegate
         {
-            var all = list.Items.Cast<Item>().Where(i => i.Saved).Select(i => i.Text).ToList();
-            Copy(string.Join(Environment.NewLine, all), all.Count == 1 ? "1 name" : all.Count + " names");
+            var all = Listed().Select(s => s.Text).ToList();
+            Copy(string.Join(Environment.NewLine, all), Number(all.Count));
         };
+        Find<Button>("export").Click += delegate { Export(); };
+        group.SelectionChanged += delegate
+        {
+            if (filling) return;
+            if (Value(group) != NewGroup) { ShowNote(); return; }
+            Show("newGroupField", true, window);
+            window.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { newGroup.Focus(); }));
+        };
+        note.TextChanged += delegate { Show("noteHint", note.Text == "", window); };
+        newGroup.TextChanged += delegate { Show("newGroupHint", newGroup.Text == "", window); };
+        foreach (var box in new[] { newGroup, note })
+        {
+            box.LostFocus += delegate { ShowNote(); };
+            box.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) ShowNote(); };
+        }
+        window.Closing += delegate { CommitNote(); };
+        // Windows sends these for Alt+Left, Alt+Right and the back and forward buttons of a mouse.
+        window.CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack,
+            delegate { Travel(-1); }, delegate(object sender, CanExecuteRoutedEventArgs e) { e.CanExecute = step > 0; }));
+        window.CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseForward,
+            delegate { Travel(1); }, delegate(object sender, CanExecuteRoutedEventArgs e) { e.CanExecute = step < history.Count - 1; }));
+        window.CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo,
+            delegate { UndoRemove(); }, delegate(object sender, CanExecuteRoutedEventArgs e) { e.CanExecute = removed.Count > 0; }));
         list.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(ItemButton));
         list.SelectionChanged += OpenBand;
+        list.SelectionChanged += delegate { ShowNote(); };
         list.PreviewKeyDown += MoveBetweenBands;
         list.SizeChanged += delegate { SizeBands(); };
         Find<Button>("minimize").Click += delegate { window.WindowState = WindowState.Minimized; };
@@ -176,18 +261,42 @@ class App
         box.SelectedIndex = 0;
     }
 
-    // The sentence reads "1 given name" or "5 given names".
-    void FillForm(int selected)
+    // Chooses the option with this value, or the first if there is none.
+    static void Choose(ComboBox box, string value)
     {
-        var names = Value(count) == "1" ? "name" : "names";
-        Fill(form, new Option("given " + names, ""), new Option(names + " with household", "household"),
-            new Option(names + " with household and Avel", "avel"));
-        form.SelectedIndex = selected;
+        box.SelectedItem = box.Items.Cast<Option>().FirstOrDefault(o => o.Value == value);
+        if (box.SelectedItem == null) box.SelectedIndex = 0;
+    }
+
+    // The sentence reads "1 given name" or "5 given names".
+    void FillForm()
+    {
+        string s = Value(count) == "1" ? "" : "s", person = Value(form), settlement = Value(scope);
+        Fill(form, new Option("given name" + s, ""), new Option("name" + s + " with household", "household"),
+            new Option("name" + s + " with household and Avel", "avel"), new Option("name" + s + " from one family", "family"));
+        Choose(form, person);
+        Fill(scope, new Option("settlement" + s, ""), new Option("a settlement with surroundings", "place"));
+        Choose(scope, settlement);
+    }
+
+    // The value of a group is its name after an equals sign, so no group is mistaken for another choice.
+    void FillShelf()
+    {
+        var chosen = Value(shelf);
+        var kept = saved.Load();
+        var groups = kept.Select(s => s.Group).Where(g => g != "").Distinct().ToList();
+        if (chosen.StartsWith("=") && !groups.Contains(chosen.Substring(1))) groups.Add(chosen.Substring(1));
+        Fill(shelf, new[] { new Option("all saved names", "", kept.Count.ToString()) }
+            .Concat(groups.OrderBy(g => g).Select(g => new Option(g, "=" + g, kept.Count(s => s.Group == g).ToString())))
+            .Concat(new[] { new Option("names without a group", "none", kept.Count(s => s.Group == "").ToString()) }).ToArray());
+        Choose(shelf, chosen);
     }
 
     static string A(string noun) { return ("aeiou".IndexOf(noun[0]) < 0 ? "a " : "an ") + noun; }
 
-    static string Value(ComboBox box) { return ((Option)box.SelectedItem).Value; }
+    static string Value(ComboBox box) { return box.SelectedItem == null ? "" : ((Option)box.SelectedItem).Value; }
+
+    static string Number(int names) { return names == 1 ? "1 name" : names + " names"; }
 
     static string Capital(string s) { return s == "" ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1); }
 
@@ -196,13 +305,24 @@ class App
         ((UIElement)window.FindName(element)).Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    // Opens a tab.
     void ShowRole(string key)
+    {
+        SetRole(key);
+        Refresh(false);
+        if (Roles[key].Pool != "" && list.HasItems) Say(view.Status = Roles[key].Blurb);
+        if (key == "Look up") starts.Focus();
+    }
+
+    // Prepares the sentence for a tab.
+    void SetRole(string key)
     {
         roleKey = key;
         var role = Roles[key];
-        bool draws = role.Pool != "", person = key == "Person", lookup = key == "Look up";
+        var lookup = key == "Look up";
 
         filling = true;
+        nav.SelectedItem = nav.Items.Cast<ListBoxItem>().FirstOrDefault(i => (string)i.Tag == key);
         starts.Text = "";
         startsLabel.Text = lookup ? "Find" : "starting with";
         startsHint.Text = lookup ? "a name or description" : "any letter";
@@ -216,39 +336,113 @@ class App
                     .Select(g => new Option(A(g.Key), g.Key, g.Count().ToString()))).ToArray());
         }
         filling = false;
+    }
 
-        Show("show", draws, window);
-        Show("count", draws, window);
-        Show("noun", draws && !person, window);
+    // Shows the parts of the sentence that this view uses.
+    void Arrange()
+    {
+        var role = Roles[roleKey];
+        bool draws = role.Pool != "", person = roleKey == "Person", settlement = roleKey == "Settlement", lookup = roleKey == "Look up";
+        var shelves = roleKey == "Saved" && shelf.Items.Count > 2;
+        noun.Text = roleKey == "Links" ? view.Title : Value(count) == "1" ? role.One : role.Many;
+
+        Show("show", draws || shelves, window);
+        Show("shelfField", shelves, window);
+        Show("count", draws && !(settlement && Value(scope) == "place"), window);
+        Show("noun", noun.Text != "" && !settlement, window);
         Show("tradition", person, window);
         Show("associationField", person, window);
         Show("form", person, window);
+        Show("scopeField", settlement, window);
         Show("kindField", role.AnyKind != "", window);
         Show("startsField", draws || lookup, window);
         Show("startsComma", draws, window);
-        Show("skip", draws, window);
+        Show("skipField", draws, window);
         Show("generate", draws, window);
-        Refresh(false);
-        if (draws && list.HasItems) status.Text = role.Blurb;
-        if (lookup) starts.Focus();
+        Show("copyAll", roleKey == "Saved" && list.HasItems, window);
+        Show("export", roleKey == "Saved" && list.HasItems, window);
+        ShowHeld();
     }
 
-    void Refresh(bool animate)
+    // Draws or finds names for the sentence as it is now. Typing replaces the names of the letter
+    // before, so Back does not step through every letter.
+    void Refresh(bool animate, bool typed = false, bool release = false)
     {
+        CommitNote();
         filling = true;
-        FillForm(form.SelectedIndex);
-        noun.Text = Value(count) == "1" ? Roles[roleKey].One : Roles[roleKey].Many;
+        FillForm();
+        FillShelf();
         filling = false;
 
+        var same = view != null && view.Role == roleKey;
+        var next = new View { Role = roleKey, Starts = starts.Text, Typed = typed, Choices = choices.Select(Value).ToArray() };
+        if (same) next.Held = new Dictionary<int, Row>(view.Held);
+        if (release) next.Held.Remove(0);
+        // Only parts that the names still have can stay held.
+        var parts = roleKey == "Person" ? (Value(form) == "" ? 0 : Value(form) == "household" ? 2 : 3)
+            : roleKey == "Settlement" && Value(scope) == "place" ? 5 : 0;
+        foreach (var key in next.Held.Keys.Where(k => k >= parts).ToList()) next.Held.Remove(key);
+
+        Find(next);
+        Go(next, animate, typed && same && (view.Typed || roleKey == "Look up"));
+    }
+
+    void Find(View v)
+    {
+        v.Items = v.Role == "Saved" ? SavedItems(v) : v.Role == "Look up" ? FoundItems(v) : DrawnItems(v);
+        AddGlaze(v.Items);
+    }
+
+    static void AddGlaze(List<Item> items)
+    {
+        for (var i = 0; i < items.Count; i++) items[i].Glaze = items[i].CanCopy ? Glaze.At(i) : Glaze.Clay;
+    }
+
+    // Adds a step to the history and shows it.
+    void Go(View next, bool animate, bool replace)
+    {
+        if (view != null) view.Open = list.SelectedIndex;
+        if (!replace) step++;
+        history.RemoveRange(step, history.Count - step);
+        history.Add(next);
+        Display(next, animate);
+    }
+
+    // Goes back or forward. Drawn names return as they were. Saved and Look up are read again,
+    // because the names they list may have changed.
+    void Travel(int by)
+    {
+        CommitNote();
+        view.Open = list.SelectedIndex;
+        step += by;
+        var v = history[step];
+        SetRole(v.Role);
+        filling = true;
+        if (v.Choices != null)
+        {
+            for (var i = 0; i < choices.Length; i++) if (choices[i].HasItems) Choose(choices[i], v.Choices[i]);
+            FillForm();
+            FillShelf();
+        }
+        starts.Text = v.Starts;
+        filling = false;
+        if (v.Role == "Saved" || v.Role == "Look up") Find(v);
+        else MarkSaved(v.Items);
+        Display(v, false);
+    }
+
+    void Display(View next, bool animate)
+    {
         var old = animate && SystemParameters.ClientAreaAnimation ? Picture() : null;
         var focused = list.IsKeyboardFocusWithin;
-        var items = roleKey == "Saved" ? SavedItems() : roleKey == "Look up" ? FoundItems() : DrawnItems();
-        for (var i = 0; i < items.Count; i++) items[i].Glaze = items[i].CanCopy ? Glaze.At(i) : Glaze.Clay;
-        list.ItemsSource = items;
+        view = next;
+        list.ItemsSource = next.Items;
         SizeBands();
-        list.SelectedIndex = items.Count > 0 ? 0 : -1;
-        if (items.Count > 0) list.ScrollIntoView(items[0]);
-        Show("copyAll", roleKey == "Saved" && items.Count > 0, window);
+        list.SelectedIndex = Math.Min(Math.Max(0, next.Open), next.Items.Count - 1);
+        if (next.Items.Count > 0) list.ScrollIntoView(list.SelectedItem);
+        Arrange();
+        Say(next.Status);
+        CommandManager.InvalidateRequerySuggested();
         if (focused) FocusOpenBand();
         before.Source = old;
         wipes++;
@@ -359,7 +553,7 @@ class App
         before.BeginAnimation(UIElement.VisibilityProperty, gone);
     }
 
-    List<Item> DrawnItems()
+    List<Item> DrawnItems(View v)
     {
         var role = Roles[roleKey];
         var person = roleKey == "Person";
@@ -371,18 +565,48 @@ class App
             lean == "" ? assoc : "", starts.Text);
 
         var kept = saved.Load();
-        var used = new HashSet<string>(kept.SelectMany(s => s.Ids.Split(',')));
-        var open = Value(skip) == "skip" ? fits.Where(r => !used.Contains(r.id)).ToList() : fits;
-        var wanted = int.Parse(Value(count));
-        var rows = names.Draw(open, wanted, lean);
+        var used = new HashSet<string>(Value(skip) == "skip" ? kept.SelectMany(s => s.Ids.Split(',')) : new string[0]);
+        var open = fits.Where(r => !used.Contains(r.id)).ToList();
+        var first = v.Held.ContainsKey(0);
+        if (open.Count == 0 && !first)
+        {
+            v.Status = fits.Count == 0 ? "No names fit those choices. Change one to see more."
+                : "You have saved every name that fits. Choose “including saved names” to see them again.";
+            return new List<Item>();
+        }
 
-        status.Text = fits.Count == 0 ? "No names fit those choices. Change one to see more."
-            : open.Count == 0 ? "You have saved every name that fits. Choose “including saved names” to see them again."
+        if (roleKey == "Settlement" && Value(scope) == "place")
+        {
+            v.Status = "Drawn to go together. The catalog records no link between them.";
+            return names.Place(open, used, v.Held).Select((r, i) =>
+            {
+                var item = RecordItem(r, RoleOf(r), kept, Capital(r.kind));
+                item.Parts[i] = r;
+                return item;
+            }).ToList();
+        }
+
+        var family = Value(form) == "family";
+        var parts = !person || Value(form) == "" ? 1 : Value(form) == "household" ? 2 : 3;
+        var wanted = int.Parse(Value(count));
+        // With nothing left to vary, every name in the list would be the same.
+        var all = v.Held.Count == parts;
+        if (all || first && family) wanted = 1;
+        var rows = first ? Enumerable.Repeat(v.Held[0], wanted).ToList() : names.Draw(open, wanted, lean);
+        v.Status = all ? AllHeld : first ? "Holding " + v.Held[0].name + " and drawing the rest."
             : "Showing " + rows.Count + " of " + open.Count + (open.Count == 1 ? " name that fits." : " names that fit.");
 
         var shared = names.Eligible("shared", "", "", "");
-        var households = person && Value(form) != "" ? names.Draw(shared, rows.Count, "") : null;
-        var aveli = person && Value(form) == "avel" ? names.Draw(shared, rows.Count, "", households) : null;
+        // The households or the Aveli in the list. Names from one family have the same ones.
+        Func<int, List<Row>, List<Row>> bank = (part, beside) =>
+        {
+            Row held;
+            if (v.Held.TryGetValue(part, out held)) return Enumerable.Repeat(held, rows.Count).ToList();
+            var drawn = names.Draw(shared, family ? 1 : rows.Count, "", beside);
+            return family ? Enumerable.Repeat(drawn[0], rows.Count).ToList() : drawn;
+        };
+        var households = parts > 1 ? bank(1, parts > 2 && v.Held.ContainsKey(2) ? bank(2, null) : null) : null;
+        var aveli = parts > 2 ? bank(2, households) : null;
 
         return rows.Select((r, i) =>
         {
@@ -390,46 +614,98 @@ class App
             var ids = r.id;
             if (households != null) { text += " " + households[i].name; ids += "," + households[i].id; }
             if (aveli != null) { text += ", member of Avel " + aveli[i].name; ids += "," + aveli[i].id; }
-            return MakeItem(r, new SavedName { Role = roleKey, Ids = ids, Text = text }, kept,
-                Describe(r), Names.Note(r), "");
+            var item = MakeItem(r, new SavedName { Role = roleKey, Ids = ids, Text = text }, kept, Describe(r), Names.Note(r), "");
+            if (person) item.Parts[0] = r;
+            if (households != null) item.Parts[1] = households[i];
+            if (aveli != null) item.Parts[2] = aveli[i];
+            return item;
         }).ToList();
     }
 
-    List<Item> SavedItems()
+    List<Item> SavedItems(View v)
     {
-        var kept = saved.Load();
-        status.Text = kept.Count == 0 ? "Nothing saved yet. Choose Save beside any name to keep it here."
-            : kept.Count == 1 ? "1 name saved." : kept.Count + " names saved.";
+        var all = saved.Load();
+        var chosen = Value(shelf);
+        var kept = all.Where(s => chosen == "" || (chosen == "none" ? s.Group == "" : s.Group == chosen.Substring(1))).ToList();
+        v.Status = all.Count == 0 ? "Nothing saved yet. Choose Save beside any name to keep it here."
+            : kept.Count == 0 ? "No saved names here. Choose another group."
+            : Number(kept.Count) + (kept.Count == all.Count ? " saved." : " of " + all.Count + " saved.");
         return Enumerable.Reverse(kept).Select(s =>
         {
             // The first ID is the name itself. A later catalog may no longer contain it.
             Row r;
             names.ById.TryGetValue(s.Ids.Split(',')[0], out r);
-            return MakeItem(r, s, kept, r != null && Names.Note(r) != "" ? Capital(r.kind) : s.Role,
-                r != null ? Names.Note(r) : "", "");
+            return MakeItem(r, s, kept, r != null && Names.Note(r) != "" ? Capital(r.kind) : s.Role, SavedNote(r, s), s.Group);
         }).ToList();
     }
 
-    List<Item> FoundItems()
+    // The user's own note takes the place of the description in the catalog.
+    static string SavedNote(Row r, SavedName s) { return s.Note != "" ? s.Note : r != null ? Names.Note(r) : ""; }
+
+    List<Item> FoundItems(View v)
     {
         var kept = saved.Load();
         var rows = names.Search(starts.Text);
-        status.Text = rows.Count == 0 ? "No record matches “" + starts.Text.Trim() + "”."
+        v.Status = rows.Count == 0 ? "No record matches “" + starts.Text.Trim() + "”."
             : rows.Count == 1 ? "1 record." : rows.Count + " records.";
         return rows.Select(r => MakeItem(r, new SavedName { Role = Use(r), Ids = r.id, Text = r.label }, kept,
             Standing(r) + Use(r) + Similar(r), Names.Note(r), r.pool == "excluded" ? "Not available" : Use(r))).ToList();
     }
 
+    // A record by itself, saved in the same way as from its own tab.
+    Item RecordItem(Row r, string role, List<SavedName> kept, string tag)
+    {
+        Role known;
+        var prefix = Roles.TryGetValue(role, out known) ? known.Prefix : "";
+        return MakeItem(r, new SavedName { Role = role, Ids = r.id, Text = prefix + r.label }, kept, Describe(r), Names.Note(r), tag);
+    }
+
+    static string RoleOf(Row r) { return r.pool == "context" ? "Person" : Roles.First(x => x.Value.Pool == r.pool).Key; }
+
     Item MakeItem(Row r, SavedName name, List<SavedName> kept, string detail, string note, string tag)
     {
         return new Item
         {
-            Name = name, Detail = detail, Note = note, Tag = tag, Pattern = r != null ? r.name : name.Text,
+            Name = name, Row = r, Detail = detail, Note = note, Tag = tag, Pattern = r != null ? r.name : name.Text,
             ShortForm = r != null && r.alias != "" ? r.name : "",
             CanCopy = r == null || r.pool != "excluded",
             CanSave = r == null || r.access != "lookup",
-            Saved = kept.Any(s => s.Role == name.Role && s.Text == name.Text)
+            Saved = kept.Any(name.Same),
+            FindLink = () => roleKey == "Links" ? "" : LinkText(r)
         };
+    }
+
+    string LinkText(Row r)
+    {
+        if (r == null) return "";
+        var linked = names.Linked(r).Where(x => x != r).ToList();
+        if (linked.Count > 0)
+            return "Goes with " + (r.related_id != "" ? names.ById[r.related_id] : linked[0]).label
+                + (linked.Count == 1 ? "" : " and " + (linked.Count - 1) + " more");
+        var others = r.root == "" ? 0 : names.SameRoot(r).Count(x => x != r);
+        return others < 1 ? "" : others == 1 ? "1 name shares its root" : others + " names share its root";
+    }
+
+    // Lists the records that go with a name, or the names that share its root.
+    void OpenLink(Item item)
+    {
+        CommitNote();
+        var r = item.Row;
+        var linked = names.Linked(r);
+        var sets = linked.Count > 1;
+        var rows = sets ? linked : names.SameRoot(r);
+        var kept = saved.Load();
+        var next = new View
+        {
+            Role = "Links", Open = rows.IndexOf(r),
+            Title = sets ? r.label + " and what goes with it" : "Names from the root " + r.root,
+            Status = (sets ? "The catalog links these records." : "They share a sound. That does not make them kin.") + " Go back to return to your list.",
+            // A spelling from the shared bank stays a household or an Avel, as in the list it came from.
+            Items = rows.Select(x => RecordItem(x, x.pool == "shared" ? item.Name.Role : RoleOf(x), kept, sets ? Capital(x.kind) : "")).ToList()
+        };
+        AddGlaze(next.Items);
+        SetRole("Links");
+        Go(next, true, false);
     }
 
     string Describe(Row r)
@@ -438,7 +714,6 @@ class App
         if (Names.Note(r) != "") parts.Add(Capital(r.kind));
         if (r.association != "") parts.Add(Capital(r.association));
         if (r.favorite) parts.Add("Favorite");
-        if (r.related_id != "") parts.Add("Goes with " + names.ById[r.related_id].label);
         return string.Join(" · ", parts) + (parts.Count == 0 ? Similar(r).TrimStart(' ', '·') : Similar(r));
     }
 
@@ -467,19 +742,229 @@ class App
         var button = e.OriginalSource as Button;
         if (button == null) return;
         var item = (Item)button.DataContext;
-        if ((string)button.Tag == "copy") Copy(item.Text, item.Text);
-        else if ((string)button.Tag == "short") Copy(item.ShortForm, item.ShortForm);
-        else
+        switch ((string)button.Tag)
         {
-            try
-            {
-                saved.Set(item.Name, !item.Saved);
-                item.Saved = !item.Saved;
-                status.Text = (item.Saved ? "Saved " : "Removed ") + item.Text + ".";
-            }
-            catch (IOException x) { status.Text = "Could not update saved names. " + x.Message; }
-            catch (UnauthorizedAccessException x) { status.Text = "Could not update saved names. " + x.Message; }
+            case "copy": Copy(item.Text, item.Text); break;
+            case "short": Copy(item.ShortForm, item.ShortForm); break;
+            case "save": ToggleSaved(item); break;
+            case "link": OpenLink(item); break;
+            case "picture":
+                OpenMenu(button, Choice("Name and tiles…", false, delegate { SavePicture(item, true); }),
+                    Choice("One tile…", false, delegate { SavePicture(item, false); }));
+                break;
+            case "hold":
+                if (item.Parts.Count == 1) Hold(item.Parts.Keys.Single(), item.Parts.Values.Single());
+                else OpenMenu(button, item.Parts.Select(p =>
+                    Choice(Capital(PartName(p.Key, p.Value)), IsHeld(p.Key, p.Value), delegate { Hold(p.Key, p.Value); })).ToArray());
+                break;
         }
+    }
+
+    static MenuItem Choice(string text, bool isChecked, RoutedEventHandler click)
+    {
+        var choice = new MenuItem { Header = text, IsChecked = isChecked };
+        choice.Click += click;
+        return choice;
+    }
+
+    void OpenMenu(Button button, params MenuItem[] items)
+    {
+        new ContextMenu
+        {
+            Style = (Style)window.FindResource("Menu"), ItemsSource = items, PlacementTarget = button, Placement = PlacementMode.Top, IsOpen = true
+        };
+    }
+
+    bool IsHeld(int part, Row row)
+    {
+        Row held;
+        return view.Held.TryGetValue(part, out held) && held == row;
+    }
+
+    string PartName(int part, Row row)
+    {
+        return roleKey != "Person" ? row.label : (part == 0 ? "given name " : part == 1 ? "household " : "Avel ") + row.name;
+    }
+
+    // Holds a part for the next draw, or releases it.
+    void Hold(int part, Row row)
+    {
+        if (roleKey == "Person" && Value(form) == "")
+        {
+            // A given name alone leaves nothing to redraw, so it gets households.
+            var alone = view;
+            view.Held[part] = row;
+            filling = true;
+            Choose(form, "household");
+            filling = false;
+            Refresh(true);
+            alone.Held.Clear();
+            return;
+        }
+        if (IsHeld(part, row)) view.Held.Remove(part);
+        else view.Held[part] = row;
+        Say(view.Held.Count == view.Items.SelectMany(i => i.Parts.Keys).Distinct().Count() ? AllHeld : view.Held.ContainsKey(part) ? "Holding " + PartName(part, row) + ". Press Generate to draw the rest again."
+            : "Released " + PartName(part, row) + ".");
+        ShowHeld();
+    }
+
+    // Lists what is held at the end of the sentence. Choosing one releases it.
+    void ShowHeld()
+    {
+        foreach (var chip in chips) sentence.Children.Remove(chip);
+        chips.Clear();
+        Show("skipComma", view.Held.Count > 0, window);
+        var word = (Style)window.FindResource("Word");
+        foreach (var held in view.Held.OrderBy(h => h.Key))
+        {
+            var part = held.Key;
+            var row = held.Value;
+            // The words around a button stay on its line.
+            var field = new StackPanel { Orientation = Orientation.Horizontal };
+            if (chips.Count == 0) field.Children.Add(new TextBlock { Text = "holding", Style = word });
+            var chip = new Button { Content = PartName(part, row) + " ×", FontSize = 19, Style = (Style)window.FindResource("Chip") };
+            AutomationProperties.SetName(chip, "Release " + PartName(part, row));
+            chip.Click += delegate { Hold(part, row); generate.Focus(); };
+            field.Children.Add(chip);
+            chips.Add(field);
+            if (chips.Count < view.Held.Count) field.Children.Add(new TextBlock { Text = ",", Style = word });
+        }
+        foreach (var chip in chips) sentence.Children.Add(chip);
+        foreach (var item in view.Items.Where(i => i.Parts.Count == 1))
+            item.Held = IsHeld(item.Parts.Keys.Single(), item.Parts.Values.Single());
+    }
+
+    void ToggleSaved(Item item)
+    {
+        CommitNote();
+        Try("Could not update saved names. ", delegate
+        {
+            var remove = item.Saved;
+            if (remove)
+            {
+                int at;
+                var gone = saved.Remove(item.Name, out at);
+                if (gone != null) removed.Add(new KeyValuePair<int, SavedName>(at, gone));
+            }
+            else
+            {
+                saved.Add(item.Name);
+                removed.RemoveAll(r => r.Value.Same(item.Name));
+            }
+            MarkSaved(view.Items);
+            Say((remove ? "Removed " : "Saved ") + item.Text + ".", remove);
+        });
+        ShowNote();
+    }
+
+    void UndoRemove()
+    {
+        CommitNote();
+        Try("Could not update saved names. ", delegate
+        {
+            var last = removed.Last();
+            saved.Add(last.Value, last.Key);
+            removed.Remove(last);
+            if (roleKey == "Saved")
+            {
+                Find(view);
+                view.Open = view.Items.FindIndex(i => i.Name.Same(last.Value));
+                Display(view, false);
+            }
+            else MarkSaved(view.Items);
+            Say("Put back " + last.Value.Text + ".");
+        });
+    }
+
+    // Updates names on screen after the saved names change.
+    void MarkSaved(List<Item> items)
+    {
+        var kept = saved.Load();
+        foreach (var item in items) item.Saved = kept.Any(item.Name.Same);
+    }
+
+    // Puts the group and note of the open saved name in the sentence, after storing the last ones.
+    void ShowNote()
+    {
+        CommitNote();
+        var item = roleKey == "Saved" ? list.SelectedItem as Item : null;
+        editing = item != null && item.Saved ? item : null;
+        Show("editField", editing != null, window);
+        Show("newGroupField", false, window);
+        if (editing == null) return;
+        filling = true;
+        Fill(group, new[] { new Option("no group", "") }
+            .Concat(saved.Load().Select(s => s.Group).Where(g => g != "").Distinct().OrderBy(g => g).Select(g => new Option(g, g)))
+            .Concat(new[] { new Option("a new group…", NewGroup) }).ToArray());
+        Choose(group, editing.Name.Group);
+        newGroup.Text = "";
+        note.Text = editing.Name.Note;
+        filling = false;
+    }
+
+    void CommitNote()
+    {
+        if (editing == null) return;
+        var item = editing;
+        string to = Value(group), about = SavedNames.OneLine(note.Text);
+        if (to == NewGroup) to = SavedNames.OneLine(newGroup.Text) == "" ? item.Name.Group : SavedNames.OneLine(newGroup.Text);
+        if (to == item.Name.Group && about == item.Name.Note) return;
+        Try("Could not update saved names. ", delegate
+        {
+            saved.Describe(item.Name, to, about);
+            item.Name.Group = item.Tag = to;
+            item.Name.Note = about;
+            item.Note = SavedNote(item.Row, item.Name);
+            item.Saved = true;
+            filling = true;
+            FillShelf();
+            filling = false;
+            Arrange();
+            Say("Updated " + item.Text + ".");
+        });
+    }
+
+    // The saved names in the list, without those just removed.
+    List<SavedName> Listed() { return list.Items.Cast<Item>().Where(i => i.Saved).Select(i => i.Name).ToList(); }
+
+    void Export()
+    {
+        CommitNote();
+        var all = Listed();
+        if (all.Count == 0) return;
+        var dialog = new SaveFileDialog { FileName = "Othéla names", Filter = "Text file|*.txt|Spreadsheet (CSV)|*.csv" };
+        if (dialog.ShowDialog(window) != true) return;
+        Try("Could not export. ", delegate
+        {
+            // Excel only reads the accents in a CSV file that starts with a byte order mark.
+            File.WriteAllText(dialog.FileName, dialog.FilterIndex == 2 ? SavedNames.AsCsv(all) : SavedNames.AsText(all), Encoding.UTF8);
+            Say("Exported " + Number(all.Count) + " to " + Path.GetFileName(dialog.FileName) + ".");
+        });
+    }
+
+    void SavePicture(Item item, bool withName)
+    {
+        var dialog = new SaveFileDialog { FileName = item.Text + (withName ? "" : " tile") + ".png", Filter = "PNG picture|*.png" };
+        if (dialog.ShowDialog(window) != true) return;
+        Try("Could not save the picture. ", delegate
+        {
+            File.WriteAllBytes(dialog.FileName, Card.Png(item, withName));
+            Say("Saved " + Path.GetFileName(dialog.FileName) + ".");
+        });
+    }
+
+    void Try(string failed, Action change)
+    {
+        try { change(); }
+        catch (IOException x) { Say(failed + x.Message); }
+        catch (UnauthorizedAccessException x) { Say(failed + x.Message); }
+    }
+
+    // Undo is offered right after a removal, and in Saved for as long as there is something to put back.
+    void Say(string text, bool undo = false)
+    {
+        status.Text = text;
+        Show("undo", removed.Count > 0 && (undo || roleKey == "Saved"), window);
     }
 
     void Copy(string text, string what)
@@ -488,8 +973,8 @@ class App
         try
         {
             Clipboard.SetDataObject(text, true);
-            status.Text = "Copied " + what + ".";
+            Say("Copied " + what + ".");
         }
-        catch (ExternalException) { status.Text = "Another program is using the clipboard. Try again."; }
+        catch (ExternalException) { Say("Another program is using the clipboard. Try again."); }
     }
 }

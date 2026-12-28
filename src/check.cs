@@ -68,18 +68,48 @@ static class Check
             }), "household and Avel endings differ within a person");
         That(names.Draw(ava, 5, "", ava.Take(5).ToList()).Count == 5, "an Avel may match its household with no other choice");
 
+        var lisia = people.Single(r => r.name == "Lisia");
+        That(string.Join(" ", names.SameRoot(lisia).Select(r => r.name)) == "Lis\u00e9 Lisia", "names from one root");
+        var linked = names.Rows.Where(r => r.related_id != "").ToList();
+        That(linked.All(r => names.Linked(r).Contains(names.ById[r.related_id]) && names.Linked(names.ById[r.related_id]).Contains(r)),
+            "links work in both directions");
+        That(linked.SelectMany(names.Linked).All(r => r.access != "lookup"), "links only reach names that can be drawn");
+
+        var towns = names.Eligible("settlement", "", "", "");
+        var none = new System.Collections.Generic.HashSet<string>();
+        var held = new System.Collections.Generic.Dictionary<int, Row> { { 2, names.Eligible("geography", "river", "", "")[0] } };
+        for (var i = 0; i < 200; i++)
+        {
+            var place = names.Place(towns, none, held);
+            That(string.Join(" ", place.Select(r => r.pool)) == "settlement geography geography geography institution", "what a place holds");
+            That(place.Skip(1).Take(3).Select(r => r.kind).Distinct().Count() == 3 && place[2] == held[2], "a place has three kinds of landscape");
+        }
+        var everything = new System.Collections.Generic.HashSet<string>(names.Rows.Select(r => r.id));
+        That(names.Place(towns, everything, held).Count == 5, "a place is complete when every name is saved");
+
         That(names.Search("saldera")[0].name == "Sald\u00e9ra", "search ignores accents");
         That(names.Search("draft").Count == 0, "editorial status stays out of search");
 
         var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "saved.txt");
         var a = new SavedName { Role = "Person", Ids = "personal-001", Text = "Lis\u00e9" };
-        new SavedNames(file).Set(a, true);
-        new SavedNames(file).Set(new SavedName { Role = "Avel", Ids = "shared-001", Text = "Avel Edovar" }, true);
-        new SavedNames(file).Set(a, true);
+        var b = new SavedName { Role = "Avel", Ids = "shared-001", Text = "Avel Edovar" };
+        new SavedNames(file).Add(a);
+        new SavedNames(file).Add(b);
+        new SavedNames(file).Add(a);
         That(new SavedNames(file).Load().Count == 2, "saving twice keeps one copy");
         That(new SavedNames(file).Load().Any(x => x.Text == "Lis\u00e9"), "saved accents survive");
-        new SavedNames(file).Set(a, false);
+        That(File.ReadAllLines(file).All(l => l.Split('\t').Length == 3), "names without notes stay readable for version 2.0");
+        new SavedNames(file).Describe(a, " Chapter\t3 ", "says \"no\"");
+        int at;
+        var gone = new SavedNames(file).Remove(a, out at);
         That(new SavedNames(file).Load().Single().Text == "Avel Edovar", "removing a saved name");
+        That(at == 0 && gone.Group == "Chapter 3" && gone.Note == "says \"no\"", "a removed name keeps its group and note");
+        new SavedNames(file).Add(gone, at);
+        var back = new SavedNames(file).Load();
+        That(back.Count == 2 && back[0].Text == a.Text && back[0].Group == "Chapter 3", "undo puts a name back in its place");
+        That(SavedNames.AsText(back) == "Avel Edovar\r\n\r\nChapter 3\r\nLis\u00e9 \u2013 says \"no\"\r\n", "export as text");
+        That(SavedNames.AsCsv(back).Contains("\"Lis\u00e9\",\"Person\",\"Chapter 3\",\"says \"\"no\"\"\"\r\n"), "export as CSV");
+        That(new SavedNames(file).Remove(new SavedName { Role = "Person", Text = "zzz" }, out at) == null, "removing an unknown name");
         Directory.Delete(Path.GetDirectoryName(file), true);
 
         var tiles = names.Rows.Select(r => r.name).Distinct().Select(n => string.Join(" ", Tile.Parts(n))).ToList();

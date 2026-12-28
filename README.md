@@ -2,7 +2,7 @@
 
 # Othéla name generator
 
-A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 830 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
+A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 860 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
 ## Download
 
@@ -22,6 +22,21 @@ Each name is a band. Choose a band, or use the arrow keys, to open it. Point at 
 The tiles beside a name are drawn from its letters, so a name always has the same pattern. An accented letter lights the center of the tile. The colors only depend on the place in the list.
 
 The generator only gives names that are recorded in the database. It never joins an opening and an ending that have not been approved.
+
+### Working with a list
+
+- **Back and forward:** the arrows beside Generate return to earlier lists. Alt+Left, Alt+Right and the back button of a mouse do the same.
+- **Hold:** keeps a given name, a household or an Avel while Generate draws the rest. What you hold is at the end of the sentence. Choose it there to release it.
+- **From one family:** choose "names from one family" to give every person the same household and Avel.
+- **A settlement with surroundings:** draws a settlement, three landscape features and an institution to use together. Any of them can be held. The database records no link between them.
+- **Names that belong together:** the underlined line in an open band lists names with the same root, or the places, institutions and ceremonies that the database links.
+- **Picture:** saves a name with its tiles, or one tile alone, as a PNG file.
+
+### Saved names
+
+Each saved name can have a group and a note, written in the sentence at the bottom. **Copy all** and **Export** use the group on screen. Export writes a text file or a CSV file for a spreadsheet. **Undo remove** or Ctrl+Z puts back a name you removed, until you close the application.
+
+Version 2.0 and earlier cannot read a saved name that has a group or a note, and lose it when they save another name. Use one version.
 
 ## Changing the names
 

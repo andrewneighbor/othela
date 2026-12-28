@@ -41,6 +41,7 @@ public class Names
     readonly Settings settings;
     readonly Variety variety;
     readonly HashSet<string> apart;
+    readonly ILookup<string, Row> roots, linkedFrom;
     readonly Random random;
 
     public Names(Random random)
@@ -51,6 +52,32 @@ public class Names
         variety = new JavaScriptSerializer().Deserialize<Variety>(Resource("variety.json"));
         apart = new HashSet<string>(variety.pairs.SelectMany(p => new[] { p.a + " " + p.b, p.b + " " + p.a }));
         ById = Rows.ToDictionary(r => r.id);
+        roots = Rows.Where(r => r.root != "" && r.access != "lookup").ToLookup(RootKey);
+        linkedFrom = Rows.Where(r => r.related_id != "").ToLookup(r => r.related_id);
+    }
+
+    // Roots are only compared within one use. Everyday and older personal names count as one.
+    static string RootKey(Row r) { return (r.pool == "context" ? "personal" : r.pool) + " " + r.root; }
+
+    // The names built on the same root as this one, itself included.
+    public List<Row> SameRoot(Row r)
+    {
+        return roots[RootKey(r)].OrderBy(x => Plain(x.name), StringComparer.Ordinal).ToList();
+    }
+
+    // The records joined to this one by related_id, in either direction and in any number of steps,
+    // itself included. Places come first, then institutions, then ceremonies.
+    public List<Row> Linked(Row r)
+    {
+        var found = new List<Row> { r };
+        for (var i = 0; i < found.Count; i++)
+        {
+            var next = linkedFrom[found[i].id].ToList();
+            if (found[i].related_id != "") next.Add(ById[found[i].related_id]);
+            found.AddRange(next.Where(n => !found.Contains(n)).ToList());
+        }
+        var order = new List<string> { "geography", "institution", "ceremonial" };
+        return found.OrderBy(x => order.IndexOf(x.pool)).ThenBy(x => Plain(x.name), StringComparer.Ordinal).ToList();
     }
 
     public static string Resource(string name)
@@ -96,6 +123,28 @@ public class Names
             left.Remove(row);
         }
         return drawn;
+    }
+
+    // One settlement, three kinds of landscape and an institution. A held row stays in its slot. Used
+    // names are avoided while there are others. The records themselves say nothing about distance.
+    public List<Row> Place(List<Row> settlements, HashSet<string> used, Dictionary<int, Row> held)
+    {
+        var place = new List<Row>();
+        for (var slot = 0; slot < 5; slot++)
+        {
+            Row row;
+            if (!held.TryGetValue(slot, out row))
+            {
+                var others = place.Concat(held.Values).ToList();
+                var from = slot == 0 ? settlements : Eligible(slot < 4 ? "geography" : "institution", "", "", "")
+                    .Where(r => !others.Any(o => o.pool == r.pool && o.kind == r.kind)).ToList();
+                var fresh = from.Where(r => !used.Contains(r.id)).ToList();
+                var varied = LeastRepetitive(fresh.Count > 0 ? fresh : from, others);
+                row = varied[random.Next(varied.Count)];
+            }
+            place.Add(row);
+        }
+        return place;
     }
 
     // Prefers, in this order: no pair listed in variety.json, a new ending, and for people no
@@ -162,10 +211,13 @@ public class Names
 
 public class SavedName
 {
-    public string Role, Ids, Text;
+    public string Role, Ids, Text, Group = "", Note = "";
+
+    public bool Same(SavedName other) { return Role == other.Role && Text == other.Text; }
 }
 
-// One tab-separated line per saved name: role, record IDs, full text.
+// One tab-separated line per saved name: role, record IDs, full text, then the user's group and note
+// if there is one. Version 2.0 and earlier only read lines with three parts.
 public class SavedNames
 {
     readonly string path;
@@ -175,20 +227,70 @@ public class SavedNames
     public List<SavedName> Load()
     {
         if (!File.Exists(path)) return new List<SavedName>();
-        return File.ReadAllLines(path).Select(l => l.Split('\t')).Where(p => p.Length == 3)
-            .Select(p => new SavedName { Role = p[0], Ids = p[1], Text = p[2] }).ToList();
+        return File.ReadAllLines(path).Select(l => l.Split('\t')).Where(p => p.Length == 3 || p.Length == 5)
+            .Select(p => new SavedName
+            {
+                Role = p[0], Ids = p[1], Text = p[2], Group = p.Length == 5 ? p[3] : "", Note = p.Length == 5 ? p[4] : ""
+            }).ToList();
     }
 
-    // Reads the file again before each change, so two open windows do not erase each other's names.
-    public void Set(SavedName name, bool saved)
+    // Each change reads the file again first, so two open windows do not erase each other's names.
+    // A name that is already saved stays as it is.
+    public void Add(SavedName name, int at = int.MaxValue)
     {
         var all = Load();
-        all.RemoveAll(s => s.Role == name.Role && s.Text == name.Text);
-        if (saved) all.Add(name);
+        if (all.Any(name.Same)) return;
+        all.Insert(Math.Min(at, all.Count), name);
+        Write(all);
+    }
+
+    // Returns the name as it was saved and its place, for undo. Returns null if it was not there.
+    public SavedName Remove(SavedName name, out int at)
+    {
+        var all = Load();
+        at = all.FindIndex(name.Same);
+        if (at < 0) return null;
+        var gone = all[at];
+        all.RemoveAt(at);
+        Write(all);
+        return gone;
+    }
+
+    // Replaces the group and note of a saved name.
+    public void Describe(SavedName name, string group, string note)
+    {
+        var all = Load();
+        foreach (var s in all.Where(name.Same))
+        {
+            s.Group = OneLine(group);
+            s.Note = OneLine(note);
+        }
+        Write(all);
+    }
+
+    public static string OneLine(string s) { return string.Join(" ", s.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); }
+
+    void Write(List<SavedName> all)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         var temp = path + ".tmp";
-        File.WriteAllLines(temp, all.Select(s => s.Role + "\t" + s.Ids + "\t" + s.Text));
+        File.WriteAllLines(temp, all.Select(s => s.Role + "\t" + s.Ids + "\t" + s.Text
+            + (s.Group + s.Note == "" ? "" : "\t" + s.Group + "\t" + s.Note)));
         if (File.Exists(path)) File.Replace(temp, path, null);
         else File.Move(temp, path);
+    }
+
+    // Names without a group come first, then each group under its own heading.
+    public static string AsText(IEnumerable<SavedName> names)
+    {
+        return string.Join(Environment.NewLine, names.GroupBy(s => s.Group).OrderBy(g => g.Key)
+            .Select(g => (g.Key == "" ? "" : g.Key + Environment.NewLine)
+                + string.Concat(g.Select(s => s.Text + (s.Note == "" ? "" : " \u2013 " + s.Note) + Environment.NewLine))));
+    }
+
+    public static string AsCsv(IEnumerable<SavedName> names)
+    {
+        return "Name,Type,Group,Note" + Environment.NewLine + string.Concat(names.Select(s => string.Join(",",
+            new[] { s.Text, s.Role, s.Group, s.Note }.Select(f => "\"" + f.Replace("\"", "\"\"") + "\"")) + Environment.NewLine));
     }
 }
