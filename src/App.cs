@@ -23,7 +23,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -45,6 +45,19 @@ class Chapter : Option
 {
     public Glaze Glaze { get; private set; }
     public Chapter(string text, string panel, int place) : base(text, panel) { Glaze = Glaze.At(place); }
+}
+
+// A shape or a color of the Patterns tab, with a picture for the name that is typed.
+class Sample : Option, INotifyPropertyChanged
+{
+    ImageSource picture;
+    public event PropertyChangedEventHandler PropertyChanged;
+    public Sample(string text, string value) : base(text, value) { }
+    public ImageSource Picture
+    {
+        get { return picture; }
+        set { picture = value; if (PropertyChanged != null) PropertyChanged(this, new PropertyChangedEventArgs("Picture")); }
+    }
 }
 
 // One band in the results. Properties, because WPF does not bind to fields.
@@ -126,6 +139,7 @@ class App
             Blurb = "Titles, epithets, artifacts, festivals, sacred sites and ceremonies." } },
         { "Saved", new Role { Blurb = "Kept on this computer." } },
         { "Look up", new Role { Blurb = "Search every record, including established places, reserved spellings and rejected names." } },
+        { "Patterns", new Role { Blurb = "The Atanari make their flags and family crests from the tiles of a name." } },
         { "Rules", new Role { One = "How to make a name of your own.", Many = "How to make a name of your own.",
             Blurb = "How to make a name of your own, with every sound, opening and ending." } },
         // Names that belong together, opened from a band. It has no tab.
@@ -141,8 +155,13 @@ class App
     readonly Window window;
     readonly ListBox nav;
     readonly TextBlock noun, status, startsLabel, startsHint;
-    readonly ComboBox tradition, association, form, scope, kind, count, skip, shelf, group, craft;
-    readonly ListBox chapters, looks;
+    readonly ComboBox tradition, association, form, scope, kind, count, skip, shelf, group, craft, layout;
+    readonly ListBox chapters, looks, shapes, colors;
+    readonly FrameworkElement easel;
+    readonly Image emblem;
+    readonly Random random = new Random();
+    // The flag layouts that are still to come, in random order.
+    readonly List<int> comingLayouts = new List<int>();
     readonly Guide guide = Guide.Load();
     // The choices that a step in the history remembers.
     readonly Selector[] choices;
@@ -208,7 +227,12 @@ class App
         before = Find<Image>("before");
         craft = Find<ComboBox>("craft");
         chapters = Find<ListBox>("chapters");
-        choices = new Selector[] { tradition, association, form, scope, kind, count, skip, shelf, chapters, craft };
+        layout = Find<ComboBox>("layout");
+        shapes = Find<ListBox>("shapes");
+        colors = Find<ListBox>("colors");
+        easel = Find<FrameworkElement>("easel");
+        emblem = Find<Image>("emblem");
+        choices = new Selector[] { tradition, association, form, scope, kind, count, skip, shelf, chapters, craft, shapes, colors, layout };
 
         Fill(tradition, new Option("everyday", ""), new Option("older or noble", "Older or noble"),
             new Option("sacred or courtly", "Sacred or courtly"));
@@ -222,6 +246,10 @@ class App
         Fill(chapters, new Chapter("The rules", "plainPage", 5), new Chapter("Make a name", "makePage", 1), new Chapter("Pick the parts", "partsPage", 2),
             new Chapter("Spell it", "spellPage", 3), new Chapter("Say it", "sayPage", 4), new Chapter("Check it", "checkPage", 5));
         Fill(craft, guide.kinds.Select(k => new Option(k.kind == "Avel" ? "an Avel" : A(k.kind.ToLowerInvariant()), k.kind)).ToArray());
+        Fill(shapes, Emblem.All.Select(e => new Sample(e.Name, e.Name)).ToArray());
+        Fill(layout, Emblem.Flags.Select(f => new Option(f.Layout.ToLowerInvariant(), f.Layout)).ToArray());
+        // In the order of the glazes.
+        Fill(colors, new[] { "White", "Gold", "Green", "Red", "Sky", "Blue" }.Select((c, i) => new Sample(c, i.ToString())).ToArray());
         Find<FrameworkElement>("rulesPage").DataContext = guide;
         FillForm();
         FillShelf();
@@ -243,6 +271,16 @@ class App
             if (!filling) Refresh(false, true, true);
         };
         generate.Click += delegate { Refresh(true); };
+        easel.SizeChanged += delegate { ShowEmblem(); };
+        Find<Button>("accent").Click += delegate
+        {
+            starts.SelectedText = "é";
+            starts.CaretIndex = starts.SelectionStart + 1;
+            starts.Focus();
+        };
+        Find<Button>("newLayout").Click += delegate { NewLayout(); };
+        Find<Button>("download").Click += delegate { Download(false); };
+        Find<Button>("downloadAll").Click += delegate { Download(true); };
         Find<Button>("next").Click += delegate
         {
             // The last part ends with a search for the new name.
@@ -335,6 +373,7 @@ class App
         if (looks.SelectedIndex == Look.Now) return;
         var old = SystemParameters.ClientAreaAnimation && list.HasItems ? Picture() : null;
         Look.Use(looks.SelectedIndex);
+        if (roleKey == "Patterns") ShowSamples();
         Lay(old);
         if (following) return;
         Try("Could not remember these colors. ", delegate
@@ -400,7 +439,9 @@ class App
         SetRole(key);
         Refresh(false);
         if (Roles[key].Pool != "" && list.HasItems) Say(view.Status = Roles[key].Blurb);
-        if (key == "Look up") starts.Focus();
+        if (key != "Look up" && key != "Patterns") return;
+        starts.Focus();
+        starts.SelectAll();
     }
 
     // Prepares the sentence for a tab.
@@ -411,14 +452,17 @@ class App
         if (key == "Rules" && guide.kinds.Any(k => k.kind == roleKey)) Choose(craft, roleKey);
         roleKey = key;
         var role = Roles[key];
-        var lookup = key == "Look up";
+        bool lookup = key == "Look up", patterns = key == "Patterns";
+        // The patterns open on the name that was on screen, in its color.
+        var shown = patterns ? list.SelectedItem as Item : null;
 
         nav.SelectedItem = nav.Items.Cast<ListBoxItem>().FirstOrDefault(i => (string)i.Tag == key);
-        starts.Text = "";
-        startsLabel.Text = lookup ? "Find" : "starting with";
-        startsHint.Text = lookup ? "a name or description" : "any letter";
-        starts.MinWidth = lookup ? 420 : 84;
-        starts.FontSize = lookup ? 26 : 19;
+        starts.Text = shown == null ? "" : shown.Pattern;
+        if (shown != null && shown.CanCopy) Choose(colors, (list.SelectedIndex % colors.Items.Count).ToString());
+        startsLabel.Text = lookup ? "Find" : patterns ? "The pattern of" : "starting with";
+        startsHint.Text = lookup ? "a name or description" : patterns ? "any name" : "any letter";
+        starts.MinWidth = lookup ? 420 : patterns ? 170 : 84;
+        starts.FontSize = lookup || patterns ? 26 : 19;
         if (role.AnyKind != "")
         {
             var rows = names.Eligible(role.Pool, "", "", "");
@@ -435,6 +479,7 @@ class App
         var role = Roles[roleKey];
         bool draws = role.Pool != "", person = roleKey == "Person", settlement = roleKey == "Settlement", lookup = roleKey == "Look up";
         var shelves = roleKey == "Saved" && shelf.Items.Count > 2;
+        bool patterns = roleKey == "Patterns", drawable = patterns && Tile.Letters(starts.Text) != "";
         bool rules = roleKey == "Rules", parts = rules && Value(chapters) == "partsPage";
         noun.Text = roleKey == "Links" ? view.Title : Value(count) == "1" ? role.One : role.Many;
 
@@ -451,7 +496,13 @@ class App
         Show("form", person, window);
         Show("scopeField", settlement, window);
         Show("kindField", role.AnyKind != "", window);
-        Show("startsField", draws || lookup, window);
+        Show("startsField", draws || lookup || patterns, window);
+        Show("accent", patterns, window);
+        Show("layoutField", drawable && Value(shapes) == "Flag", window);
+        Show("patternsPage", drawable, window);
+        Show("download", drawable, window);
+        Show("downloadAll", drawable, window);
+        if (drawable) ShowSamples();
         Show("startsComma", draws, window);
         Show("skipField", draws, window);
         Show("generate", draws, window);
@@ -466,6 +517,61 @@ class App
         Find<FrameworkElement>("partsPage").DataContext = guide.kinds.Single(k => k.kind == Value(craft));
         Find<Button>("next").Content = chapters.SelectedIndex < chapters.Items.Count - 1 ? "Next" : "Look up";
         Find<ScrollViewer>("reader").ScrollToTop();
+    }
+
+    Glaze PatternGlaze { get { return Glaze.At(int.Parse(Value(colors))); } }
+
+    // The shapes on screen. The flag has the layout that is chosen.
+    List<Emblem> Shapes { get { return Emblem.All.Select(e => e.Name == "Flag" ? Emblem.Flags[layout.SelectedIndex] : e).ToList(); } }
+
+    // Every layout comes once before one comes again.
+    void NewLayout()
+    {
+        comingLayouts.Remove(layout.SelectedIndex);
+        if (comingLayouts.Count == 0)
+            comingLayouts.AddRange(Enumerable.Range(0, Emblem.Flags.Length).Where(i => i != layout.SelectedIndex).OrderBy(i => random.Next()));
+        layout.SelectedIndex = comingLayouts[0];
+        comingLayouts.Remove(layout.SelectedIndex);
+    }
+
+    // Draws every shape and color for the name that is typed.
+    void ShowSamples()
+    {
+        if (Tile.Letters(starts.Text) == "") return;
+        var name = names.Pattern(starts.Text);
+        var all = Shapes;
+        for (var i = 0; i < all.Count; i++)
+            ((Sample)shapes.Items[i]).Picture = all[i].Picture(name, PatternGlaze, all[i].Fit(260, 260));
+        for (var i = 0; i < colors.Items.Count; i++)
+            ((Sample)colors.Items[i]).Picture = Emblem.All[0].Picture(name, Glaze.At(i), 10);
+        ShowEmblem();
+    }
+
+    // The large picture has whole screen pixels in each cell, so it is sharp.
+    void ShowEmblem()
+    {
+        if (roleKey != "Patterns" || easel.ActualWidth < 1 || Tile.Letters(starts.Text) == "") return;
+        var scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
+        var shape = Shapes[shapes.SelectedIndex];
+        var picture = shape.Picture(names.Pattern(starts.Text), PatternGlaze, shape.Fit(easel.ActualWidth * scale, easel.ActualHeight * scale));
+        emblem.Source = picture;
+        emblem.Width = picture.PixelWidth / scale;
+        emblem.Height = picture.PixelHeight / scale;
+        AutomationProperties.SetName(emblem, shape.Name + " of " + starts.Text.Trim());
+    }
+
+    // Says which name the tiles come from when it is not the one that is typed.
+    string PatternStatus()
+    {
+        var typed = starts.Text.Trim();
+        if (typed == "") return "Type a name to see its pattern.";
+        if (Tile.Letters(typed) == "") return "Type at least one letter from A to Z.";
+        var name = names.Pattern(typed);
+        if (!string.Equals(name, typed, StringComparison.OrdinalIgnoreCase)) return "Drawn from the name " + name + ", as in the lists.";
+        var accented = names.Rows.FirstOrDefault(r => Names.Plain(r.name) == Names.Plain(typed));
+        if (accented != null && accented.name.ToLowerInvariant() != typed.ToLowerInvariant())
+            return "The recorded spelling is " + accented.name + ". The accent lights the center.";
+        return Roles["Patterns"].Blurb;
     }
 
     // Draws or finds names for the sentence as it is now. Typing replaces the names of the letter
@@ -488,7 +594,7 @@ class App
         foreach (var key in next.Held.Keys.Where(k => k >= parts).ToList()) next.Held.Remove(key);
 
         Find(next);
-        Go(next, animate && roleKey != "Rules", typed && same && (view.Typed || roleKey == "Look up"));
+        Go(next, animate && roleKey != "Rules" && roleKey != "Patterns", typed && same && (view.Typed || roleKey == "Look up" || roleKey == "Patterns"));
     }
 
     void Find(View v)
@@ -496,6 +602,12 @@ class App
         if (v.Role == "Rules")
         {
             v.Status = "Part " + (chapters.SelectedIndex + 1) + " of " + chapters.Items.Count + ".";
+            v.Items = new List<Item>();
+            return;
+        }
+        if (v.Role == "Patterns")
+        {
+            v.Status = PatternStatus();
             v.Items = new List<Item>();
             return;
         }
@@ -876,7 +988,8 @@ class App
             case "link": OpenLink(item); break;
             case "picture":
                 OpenMenu(button, Choice("Name and tiles…", false, delegate { SavePicture(item, true); }),
-                    Choice("One tile…", false, delegate { SavePicture(item, false); }));
+                    Choice("One tile…", false, delegate { SavePicture(item, false); }),
+                    Choice("Flag, crest and more", false, delegate { ShowRole("Patterns"); }));
                 break;
             case "hold":
                 if (item.Parts.Count == 1) Hold(item.Parts.Keys.Single(), item.Parts.Values.Single());
@@ -1075,6 +1188,22 @@ class App
         Try("Could not save the picture. ", delegate
         {
             File.WriteAllBytes(dialog.FileName, Card.Png(item, withName));
+            Say("Saved " + Path.GetFileName(dialog.FileName) + ".");
+        });
+    }
+
+    void Download(bool all)
+    {
+        // A name can have characters that a file name cannot.
+        var title = SavedNames.OneLine(string.Join(" ", starts.Text.Split(Path.GetInvalidFileNameChars())));
+        var name = names.Pattern(starts.Text);
+        var shape = Shapes[shapes.SelectedIndex];
+        var dialog = all ? new SaveFileDialog { FileName = title + " patterns.zip", Filter = "ZIP file with every shape|*.zip" }
+            : new SaveFileDialog { FileName = title + " " + shape.FileName + ".png", Filter = "PNG picture|*.png" };
+        if (dialog.ShowDialog(window) != true) return;
+        Try("Could not save the " + (all ? "pictures. " : "picture. "), delegate
+        {
+            File.WriteAllBytes(dialog.FileName, all ? Emblem.Zip(Shapes, title, name, PatternGlaze) : shape.Png(name, PatternGlaze));
             Say("Saved " + Path.GetFileName(dialog.FileName) + ".");
         });
     }

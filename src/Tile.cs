@@ -134,12 +134,15 @@ public static class Tile
         return string.Format(CultureInfo.InvariantCulture, "M{0} {1}A{2} {2} 0 1 0 {3} {1}A{2} {2} 0 1 0 {0} {1}Z", x - r, y, r, x + r);
     }
 
+    // The letters that count. A name without any has no tile.
+    public static string Letters(string name) { return new string(Names.Plain(name).Where(c => c >= 'a' && c <= 'z').ToArray()); }
+
     // The letters choose the parts, so a name always has the same tile. The first letter picks the
     // ground, the next four the corner, edge, center and link, and all of them together the scatter.
     // An accented letter lights the center.
     public static int[] Parts(string name)
     {
-        var s = new string(Names.Plain(name).Where(c => c >= 'a' && c <= 'z').ToArray());
+        var s = Letters(name);
         Func<int, int, int> letter = (i, kinds) => (s[i % s.Length] - 'a' + i * s.Length) % kinds;
         return new[]
         {
@@ -150,11 +153,17 @@ public static class Tile
         };
     }
 
+    // The brushes for the tile of a name, in the order of Paint.
+    public static Brush[] Colors(string name, Glaze glaze)
+    {
+        var c = glaze.Colors;
+        return Parts(name)[0] == 1 ? new[] { c[1], c[0], c[2], c[3] } : c;
+    }
+
     public static void Draw(DrawingContext dc, string name, Glaze glaze, Point at, double size, int columns, int rows)
     {
         var p = Parts(name);
-        var c = glaze.Colors;
-        if (p[0] == 1) c = new[] { c[1], c[0], c[2], c[3] };
+        var c = Colors(name, glaze);
         var area = new Rect(at, new Size(size * columns, size * rows));
         dc.DrawRectangle(c[0], null, area);
         dc.PushClip(new RectangleGeometry(area));
@@ -184,7 +193,7 @@ public static class Tile
         dc.Pop();
     }
 
-    static void Center(DrawingContext dc, int[] p, Brush[] c)
+    public static void Center(DrawingContext dc, int[] p, Brush[] c)
     {
         switch (p[3])
         {
@@ -365,6 +374,11 @@ public static class Card
         }
         var picture = new RenderTargetBitmap(Side, Side, 96, 96, PixelFormats.Pbgra32);
         picture.Render(visual);
+        return Encode(picture);
+    }
+
+    public static byte[] Encode(BitmapSource picture)
+    {
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(picture));
         using (var stream = new MemoryStream())

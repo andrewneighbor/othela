@@ -280,6 +280,22 @@ static class Check
 
         var tiles = names.Rows.Select(r => r.name).Distinct().Select(n => string.Join(" ", Tile.Parts(n))).ToList();
         That(tiles.Distinct().Count() > tiles.Count * 0.75, "most names have a tile of their own");
+        That(names.Pattern("ardeveth mountains") == "Ardeveth" && names.Pattern("Avel S\u00e9va") == "S\u00e9va"
+            && names.Pattern("Lisia Orsen, member of Avel X") == "Lisia", "a typed name has the same tiles as in the lists");
+        That(names.Pattern(" House of Zed ") == "House of Zed" && names.Pattern("Sevor") == "Sevor", "other names are drawn as they are typed");
+        That(Tile.Letters("12 \u0416") == "" && Tile.Letters("\u00c9a!") == "ea", "only letters from a to z count");
+        That(Emblem.All.Select(e => e.Name).Distinct().Count() == Emblem.All.Length, "each shape has its own name");
+        That(Emblem.All.Count(e => e.Name == "Flag") == 1 && Emblem.Flags.Select(f => f.FileName).Distinct().Count() == Emblem.Flags.Length, "each flag layout has its own name");
+        foreach (var emblem in Emblem.All.Concat(Emblem.Flags))
+            foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" })
+            {
+                var picture = emblem.Picture(name, Glaze.At(0), 4);
+                var middle = new byte[4];
+                picture.CopyPixels(new System.Windows.Int32Rect(picture.PixelWidth / 2, picture.PixelHeight / 2, 1, 1), middle, 4, 0);
+                That(middle[3] == 255, "the " + emblem.FileName + " of " + name + " is drawn");
+            }
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(Emblem.Zip(Emblem.All, "X", "S\u00e9vor", Glaze.At(1)))))
+            That(zip.Entries.Count == Emblem.All.Length && zip.Entries.All(e => e.Length > 1000), "every shape is in the ZIP file");
         That(Tile.Parts("Lis\u00e9")[6] == 1 && Tile.Parts("Lise")[6] == 0, "an accent lights the center");
 
         using (var pack = new ResourceWriter(args[0]))

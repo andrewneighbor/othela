@@ -86,6 +86,19 @@ public class Names
             return reader.ReadToEnd();
     }
 
+    // The name that the tiles are drawn from when someone types a name. A recorded name has the same tiles
+    // here as in the lists: "Ardeveth Mountains" are Ardeveth, and a full name is its given name.
+    public string Pattern(string typed)
+    {
+        var text = typed.Trim().Normalize(NormalizationForm.FormC);
+        if (text.StartsWith("Avel ", StringComparison.OrdinalIgnoreCase)) text = text.Substring(5).Trim();
+        Func<string, string, bool> same = (a, b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        var given = text.Split(' ')[0];
+        var row = Rows.FirstOrDefault(r => same(r.label, text) || same(r.name, text))
+            ?? Rows.FirstOrDefault(r => (r.pool == "personal" || r.pool == "context") && same(r.name, given));
+        return row != null ? row.name : text;
+    }
+
     // Lower case without accents, so "sel" finds "Sélvora".
     public static string Plain(string s)
     {

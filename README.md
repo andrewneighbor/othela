@@ -2,7 +2,7 @@
 
 # Othéla name generator
 
-A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 950 KB. It needs no installation, and it works without an internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
+A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 1 MB. It needs no installation, and it works without an internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
 ## Download
 
@@ -23,6 +23,7 @@ Each name is a band. Choose a band, or use the arrow keys, to open it. Point at 
 - **Person, Household, Avel, Settlement** name people, their families and the places they live.
 - **Landscape, Institution, Ceremony** come with a short description of each name.
 - **Look up** searches all records, including established places, reserved spellings and rejected names. Generate never draws those. Names that are not available look like bare clay.
+- **Patterns** turns any name you type into a tile, a flag, a family crest and more, to download as pictures.
 - **Rules** explains how to make a name of your own: openings, endings, spelling and sounds.
 - **Save** keeps a name on this computer, in `%APPDATA%\Othela\saved-names.txt`.
 
@@ -40,6 +41,22 @@ The generator only gives names that are recorded in the database. It never joins
 - **A settlement with surroundings:** draws a settlement, three landscape features and an institution to use together. Any of them can be held. The database records no link between them.
 - **Names that belong together:** the underlined line in an open band lists names with the same root, or the places, institutions and ceremonies that the database links.
 - **Picture:** saves a name with its tiles, or one tile alone, as a PNG file.
+
+### Patterns
+
+The Atanari make their flags and family crests from the tiles of a name: the name of the family, the place or whatever the flag is for. Patterns opens on the name that was on screen. Type any other name to replace it. The button beside the name types é.
+
+- **Tile:** one tile.
+- **Pattern:** the tile repeated. It has no seams, so you can repeat the picture too.
+- **Flag:** one of 19 layouts, such as stripes, a cross, a disc or a pennant. **New layout** picks another at random. Choose the underlined layout to pick one yourself.
+- **Crest:** a shield, for a family.
+- **Banner:** hangs from the top.
+- **Seal:** a round mark, with the center of the tile repeated around it.
+- **Border:** one row of tiles, for the edge of a page. It repeats without a seam.
+
+Choose one of six colors on the right. **Download** saves the shape on screen as a PNG file with a longest side of about 2400 pixels. **Download all** saves every shape in that color in one ZIP file, with the flag in the layout on screen. Outside a crest, banner, seal or cut flag the picture is transparent.
+
+A recorded name has the same tile here as in the lists. A full name uses its given name, so type the household or the Avel by itself for the crest of a family.
 
 ### Saved names
 
@@ -63,6 +80,7 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 | `src/Names.cs` | Drawing rules, search and saved names |
 | `src/Rules.cs` | Arranges the rules for the window |
 | `src/Tile.cs` | The colors, the tiles, the lettering and the bands |
+| `src/Emblem.cs` | The shapes in Patterns: flag, crest, banner and others |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `assets/fonts/` | Bricolage Grotesque and Gabarito, under the SIL Open Font License |
 | `src/Update.cs` | Finds and installs a newer version |

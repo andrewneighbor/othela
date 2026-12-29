@@ -517,6 +517,52 @@
         </Setter.Value>
       </Setter>
     </Style>
+
+    <!-- A shape or a color of a pattern. The chosen shape has the color of the page, so the two join. -->
+    <Style x:Key="Shape" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="{DynamicResource Pale}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <DockPanel x:Name="b" Background="Transparent">
+              <Border x:Name="line" DockPanel.Dock="Top" Height="4"/>
+              <TextBlock x:Name="t" DockPanel.Dock="Bottom" Text="{Binding Text}" HorizontalAlignment="Center" Margin="0,2,0,7"/>
+              <Image Source="{Binding Picture}" Margin="12,8,12,0" StretchDirection="DownOnly" RenderOptions.BitmapScalingMode="HighQuality"/>
+            </DockPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="TextDecorations" Value="Underline"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/>
+                <Setter TargetName="line" Property="Background" Value="{DynamicResource Yolk}"/>
+                <Setter TargetName="t" Property="TextDecorations" Value="{x:Null}"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Color" TargetType="ListBoxItem">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Grid Background="Transparent">
+              <Image Source="{Binding Picture}" Margin="6" RenderOptions.BitmapScalingMode="HighQuality"/>
+              <Border x:Name="line" HorizontalAlignment="Right" Width="4"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="line" Property="Background" Value="{DynamicResource Yolk}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
 
   <DockPanel>
@@ -563,6 +609,7 @@
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Ceremony">Ceremony</ListBoxItem>
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Saved" Margin="20,0,0,0">Saved</ListBoxItem>
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Look up">Look up</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Patterns">Patterns</ListBoxItem>
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Rules">Rules</ListBoxItem>
         </ListBox>
       </Viewbox>
@@ -582,6 +629,9 @@
     <DockPanel DockPanel.Dock="Bottom" MinHeight="98">
       <Button x:Name="generate" DockPanel.Dock="Right" Style="{StaticResource Primary}" IsDefault="True">Generate</Button>
       <Button x:Name="next" DockPanel.Dock="Right" Style="{StaticResource Primary}" IsDefault="True">Next</Button>
+      <Button x:Name="download" DockPanel.Dock="Right" Style="{StaticResource Primary}">Download</Button>
+      <Button x:Name="downloadAll" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="136" Margin="2,0,0,0"
+              ToolTip="Every shape in this color, in one ZIP file">Download all</Button>
       <Button x:Name="copyAll" DockPanel.Dock="Right" Style="{StaticResource Primary}" Width="190">Copy all</Button>
       <Button x:Name="export" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="96" Margin="2,0,0,0">Export</Button>
       <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="48" Margin="2,0,0,0" Command="NavigationCommands.BrowseForward"
@@ -621,14 +671,23 @@
             <ComboBox x:Name="kind" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Type"/>
             <TextBlock Style="{StaticResource Word}">,</TextBlock>
           </StackPanel>
-          <StackPanel x:Name="startsField" Orientation="Horizontal">
+          <!-- A long name leaves room for the button beside it. -->
+          <DockPanel x:Name="startsField" KeyboardNavigation.TabNavigation="Local">
             <TextBlock x:Name="startsLabel" Style="{StaticResource Word}"/>
+            <TextBlock x:Name="startsComma" DockPanel.Dock="Right" Style="{StaticResource Word}">,</TextBlock>
+            <Button x:Name="accent" DockPanel.Dock="Right" TabIndex="2" Style="{StaticResource Secondary}" Padding="12,4,12,5" Margin="10,0,16,4" ToolTip="Type é"
+                    AutomationProperties.Name="Type é">é</Button>
             <Grid Margin="0,0,0,4">
               <TextBlock x:Name="startsHint" FontSize="{Binding FontSize, ElementName=starts}" Foreground="White"
                          Margin="2,0,0,2" VerticalAlignment="Center" IsHitTestVisible="False"/>
-              <TextBox x:Name="starts" MaxLength="40" MaxWidth="420" AutomationProperties.LabeledBy="{Binding ElementName=startsLabel}"/>
+              <TextBox x:Name="starts" TabIndex="1" MaxLength="40" MaxWidth="420" AutomationProperties.LabeledBy="{Binding ElementName=startsLabel}"/>
             </Grid>
-            <TextBlock x:Name="startsComma" Style="{StaticResource Word}">,</TextBlock>
+          </DockPanel>
+          <StackPanel x:Name="layoutField" Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Word}">Flag layout</TextBlock>
+            <ComboBox x:Name="layout" Width="102" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Flag layout"/>
+            <Button x:Name="newLayout" Style="{StaticResource Secondary}" Padding="12,4,12,5" Margin="10,0,0,4"
+                    ToolTip="Another flag layout at random">New layout</Button>
           </StackPanel>
           <StackPanel x:Name="skipField" Orientation="Horizontal">
             <ComboBox x:Name="skip" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Saved names"/>
@@ -672,6 +731,7 @@
             <Style.Triggers>
               <DataTrigger Binding="{Binding HasItems, ElementName=list}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
               <DataTrigger Binding="{Binding IsVisible, ElementName=rulesPage}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+              <DataTrigger Binding="{Binding IsVisible, ElementName=patternsPage}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
             </Style.Triggers>
           </Style>
         </TextBlock.Style>
@@ -687,6 +747,22 @@
           </ControlTemplate>
         </ListBox.Template>
       </ListBox>
+      <!-- One name in every shape and color. -->
+      <DockPanel x:Name="patternsPage" Background="{DynamicResource Raised}">
+        <ListBox x:Name="shapes" DockPanel.Dock="Top" Height="116" Background="{DynamicResource Frame}" BorderThickness="0" Padding="0"
+                 ItemContainerStyle="{StaticResource Shape}" AutomationProperties.Name="Shape">
+          <ListBox.Template><ControlTemplate TargetType="ListBox"><Border Background="{TemplateBinding Background}"><ItemsPresenter/></Border></ControlTemplate></ListBox.Template>
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+        </ListBox>
+        <ListBox x:Name="colors" DockPanel.Dock="Right" Background="{DynamicResource Frame}" BorderThickness="0" Padding="0"
+                 ItemContainerStyle="{StaticResource Color}" AutomationProperties.Name="Color">
+          <ListBox.Template><ControlTemplate TargetType="ListBox"><Border Background="{TemplateBinding Background}"><ItemsPresenter/></Border></ControlTemplate></ListBox.Template>
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+        </ListBox>
+        <Grid x:Name="easel" Margin="24">
+          <Image x:Name="emblem" Stretch="Fill"/>
+        </Grid>
+      </DockPanel>
       <!-- The rules cover the bands. A part of the page is on screen at a time. -->
       <DockPanel x:Name="rulesPage" Background="{DynamicResource Paper}" TextElement.Foreground="{DynamicResource Ink}">
         <ListBox x:Name="chapters" DockPanel.Dock="Top" Height="50" Background="{DynamicResource Frame}" BorderThickness="0" Padding="0"
