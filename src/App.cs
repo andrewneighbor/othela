@@ -23,7 +23,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.5.1.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -163,8 +163,9 @@ class App
     // The flag layouts that are still to come, in random order.
     readonly List<int> comingLayouts = new List<int>();
     readonly Guide guide = Guide.Load();
-    // The choices that a step in the history remembers.
+    // The choices that a step in the history remembers. The first ones choose what is drawn.
     readonly Selector[] choices;
+    const int DrawingChoices = 7;
     readonly TextBox starts, newGroup, note;
     readonly Button generate;
     readonly Panel sentence;
@@ -172,6 +173,8 @@ class App
     readonly Image before;
     readonly List<UIElement> chips = new List<UIElement>();
     readonly List<View> history = new List<View>();
+    // The last view of each tab, so a tab opens with the names it had.
+    readonly Dictionary<string, View> last = new Dictionary<string, View>();
     // Names removed since the application started, with their places in the file.
     readonly List<KeyValuePair<int, SavedName>> removed = new List<KeyValuePair<int, SavedName>>();
     // No group can have this name, because groups are trimmed.
@@ -433,9 +436,19 @@ class App
         ((UIElement)window.FindName(element)).Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // Opens a tab.
+    // Opens a tab. Names that were drawn there return as they were, until someone asks for new ones.
     void ShowRole(string key)
     {
+        View left;
+        if (Roles[key].Pool != "" && last.TryGetValue(key, out left) && left.Items.Count > 0)
+        {
+            CommitNote();
+            // The other choices belong to other tabs, which keep them.
+            SetSentence(left, DrawingChoices);
+            MarkSaved(left.Items);
+            Go(left, false, false);
+            return;
+        }
         SetRole(key);
         Refresh(false);
         if (Roles[key].Pool != "" && list.HasItems) Say(view.Status = Roles[key].Blurb);
@@ -638,26 +651,32 @@ class App
         view.Open = list.SelectedIndex;
         step += by;
         var v = history[step];
+        SetSentence(v, choices.Length);
+        if (v.Role == "Saved" || v.Role == "Look up") Find(v);
+        else MarkSaved(v.Items);
+        Display(v, false);
+    }
+
+    // Puts the first choices of a view and its letters back in the sentence.
+    void SetSentence(View v, int used)
+    {
         SetRole(v.Role);
         filling = true;
         if (v.Choices != null)
         {
-            for (var i = 0; i < choices.Length; i++) if (choices[i].HasItems) Choose(choices[i], v.Choices[i]);
+            for (var i = 0; i < used; i++) if (choices[i].HasItems) Choose(choices[i], v.Choices[i]);
             FillForm();
             FillShelf();
         }
         starts.Text = v.Starts;
         filling = false;
-        if (v.Role == "Saved" || v.Role == "Look up") Find(v);
-        else MarkSaved(v.Items);
-        Display(v, false);
     }
 
     void Display(View next, bool animate)
     {
         var old = animate && SystemParameters.ClientAreaAnimation ? Picture() : null;
         var focused = list.IsKeyboardFocusWithin;
-        view = next;
+        view = last[next.Role] = next;
         list.ItemsSource = next.Items;
         SizeBands();
         list.SelectedIndex = Math.Min(Math.Max(0, next.Open), next.Items.Count - 1);

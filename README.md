@@ -36,6 +36,7 @@ The generator only gives names that are recorded in the database. It never joins
 ### Working with a list
 
 - **Back and forward:** the arrows beside Generate return to earlier lists. Alt+Left, Alt+Right and the back button of a mouse do the same.
+- **Changing tabs:** each tab keeps its names, filters and open band until you close the application. Only Generate or a new filter draws new names.
 - **Hold:** keeps a given name, a household or an Avel while Generate draws the rest. What you hold is at the end of the sentence. Choose it there to release it.
 - **From one family:** choose "names from one family" to give every person the same Avel. An Avel has many households, so some of these people share a household and others do not.
 - **A settlement with surroundings:** draws a settlement, three landscape features and an institution to use together. Any of them can be held. The database records no link between them.
