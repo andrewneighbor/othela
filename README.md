@@ -2,11 +2,17 @@
 
 # Othéla name generator
 
-A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 930 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
+A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 930 KB. It needs no installation, and it works without an internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
 ## Download
 
 [Download Othela.exe](https://github.com/andrewneighbor/othela/releases/latest/download/Othela.exe) and double-click it. The file is not signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+
+### Updates
+
+When you open Othéla, it asks GitHub if there is a newer version. If there is, it asks you if you want to update. Choose **Yes, update** to download the new version and restart. Your saved names are kept. Choose **Not now** to continue, and it asks again the next time you open it. Nothing about your names is sent.
+
+Version 2.2.0 and earlier do not have this. Download the file again to replace them.
 
 ## Using it
 
@@ -41,7 +47,7 @@ Version 2.0 and earlier cannot read a saved name that has a group or a note, and
 
 ### Rules
 
-Rules has five parts: make a name, pick the parts, spell it, say it and check it. Next goes through them in order. "Pick the parts" opens on the kind of name you were looking at. A name you make this way is your own. It is not added to the database, and Generate never draws it.
+Rules opens with a plain, numbered list of every rule. Five parts after it explain them: make a name, pick the parts, spell it, say it and check it. Next goes through them in order. "Pick the parts" opens on the kind of name you were looking at. A name you make this way is your own. It is not added to the database, and Generate never draws it.
 
 ## Changing the names
 
@@ -57,4 +63,5 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 | `src/Tile.cs` | The tiles, the lettering and the bands |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `assets/fonts/` | Bricolage Grotesque and Gabarito, under the SIL Open Font License |
+| `src/Update.cs` | Finds and installs a newer version |
 | `src/check.cs` | Checks that run before each build |

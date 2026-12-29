@@ -7,6 +7,7 @@ using System.Web.Script.Serialization;
 public class Guide
 {
     public Titled intro { get; set; }
+    public List<PlainPart> plain { get; set; }
     public List<Step> steps { get; set; }
     public List<Letter> letters { get; set; }
     public Stress stress { get; set; }
@@ -27,6 +28,13 @@ public class Guide
     public static Guide Load()
     {
         var guide = new JavaScriptSerializer().Deserialize<Guide>(Names.Resource("rules.json"));
+        var number = 0;
+        for (var i = 0; i < guide.plain.Count; i++)
+        {
+            // Blue, yellow and red.
+            guide.plain[i].Glaze = Glaze.At(new[] { 5, 1, 3 }[i]);
+            foreach (var r in guide.plain[i].groups.SelectMany(g => g.rules)) r.Number = ++number;
+        }
         for (var i = 0; i < guide.steps.Count; i++) guide.steps[i].Glaze = Glaze.At(i);
         var vowels = guide.letters.Where(l => l.spelling.All(c => "aeéiouy".IndexOf(c) >= 0)).ToList();
         guide.Vowels = vowels.Where(l => l.spelling.Length == 1).ToList();
@@ -59,6 +67,24 @@ public class Titled
 {
     public string title { get; set; }
     public string text { get; set; }
+}
+
+// The plain list: a part with groups of short, numbered rules.
+public class PlainPart : Titled
+{
+    public List<PlainGroup> groups { get; set; }
+    public Glaze Glaze { get; set; }
+}
+
+public class PlainGroup
+{
+    public string title { get; set; }
+    public List<PlainRule> rules { get; set; }
+}
+
+public class PlainRule : Titled
+{
+    public int Number { get; set; }
 }
 
 public class Step : Titled

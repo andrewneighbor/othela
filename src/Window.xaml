@@ -417,6 +417,13 @@
     </Style>
     <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
 
+    <DataTemplate x:Key="PlainRule">
+      <DockPanel Margin="0,0,0,8">
+        <TextBlock Style="{StaticResource Soft}" FontSize="17" Text="{Binding Number}" Width="36"/>
+        <TextBlock Style="{StaticResource Big}" Text="{Binding title}" Width="172" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding text}" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"/>
+      </DockPanel>
+    </DataTemplate>
     <DataTemplate x:Key="Part">
       <StackPanel Width="102" Margin="0,0,10,12">
         <TextBlock Style="{StaticResource Big}" FontSize="24" Text="{Binding text}"/>
@@ -468,7 +475,7 @@
       <Setter Property="Foreground" Value="{Binding Glaze.Ink}"/>
       <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
       <Setter Property="FontWeight" Value="ExtraBold"/>
-      <Setter Property="FontSize" Value="21"/>
+      <Setter Property="FontSize" Value="19"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
@@ -529,6 +536,17 @@
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Rules">Rules</ListBoxItem>
         </ListBox>
       </Viewbox>
+    </DockPanel>
+
+    <!-- Asks about a newer version. -->
+    <DockPanel x:Name="updateField" DockPanel.Dock="Top" Background="{StaticResource Raised}" Visibility="Collapsed">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button x:Name="updateYes" Style="{StaticResource Primary}" FontSize="19" Width="Auto" Padding="24,8,24,11">Yes, update</Button>
+        <Button x:Name="updatePage" Style="{StaticResource Primary}" FontSize="19" Width="Auto" Padding="24,8,24,11" Visibility="Collapsed">Download page</Button>
+        <Button x:Name="updateNo" Style="{StaticResource Secondary}" Padding="24,8,24,9">Not now</Button>
+      </StackPanel>
+      <TextBlock x:Name="updateText" Foreground="White" TextWrapping="Wrap" VerticalAlignment="Center" Margin="24,8,16,10"
+                 AutomationProperties.LiveSetting="Polite"/>
     </DockPanel>
 
     <DockPanel DockPanel.Dock="Bottom" MinHeight="98">
@@ -649,6 +667,31 @@
         <ScrollViewer x:Name="reader" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{StaticResource Focus}"
                       AutomationProperties.Name="Rules">
           <Grid>
+            <StackPanel x:Name="plainPage">
+              <ItemsControl ItemsSource="{Binding plain}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel>
+                      <DockPanel Background="{Binding Glaze.Ground}" TextElement.Foreground="{Binding Glaze.Ink}">
+                        <TextBlock Style="{StaticResource Title}" FontSize="34" Text="{Binding title}" Width="196" Margin="24,8,0,12"/>
+                        <TextBlock Text="{Binding text}" FontSize="19" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2,24,0"/>
+                      </DockPanel>
+                      <ItemsControl ItemsSource="{Binding groups}" Margin="24,20,24,10" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <DockPanel Margin="0,0,0,16">
+                              <TextBlock Style="{StaticResource Heading}" FontSize="22" Text="{Binding title}" Width="196" Margin="0,-3,0,0"/>
+                              <ItemsControl ItemsSource="{Binding rules}" ItemTemplate="{StaticResource PlainRule}" Focusable="False"/>
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
             <StackPanel x:Name="makePage">
               <TextBlock Style="{StaticResource Title}" Text="{Binding intro.title}" Margin="24,20,24,0"/>
               <TextBlock Style="{StaticResource Lead}" Text="{Binding intro.text}" Margin="24,4,24,20"/>

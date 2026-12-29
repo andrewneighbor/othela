@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -21,7 +23,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.2.0.0")]
+[assembly: AssemblyVersion("2.3.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -160,6 +162,8 @@ class App
     Item editing;
     bool filling;
     int step = -1, wipes;
+    // A newer version, if there is one.
+    Update update;
 
     [STAThread]
     static void Main()
@@ -206,7 +210,7 @@ class App
         Fill(count, new Option("1", "1"), new Option("5", "5"), new Option("10", "10"), new Option("20", "20"));
         count.SelectedIndex = 1;
         Fill(skip, new Option("skipping saved names", "skip"), new Option("including saved names", ""));
-        Fill(chapters, new Chapter("Make a name", "makePage", 1), new Chapter("Pick the parts", "partsPage", 2),
+        Fill(chapters, new Chapter("The rules", "plainPage", 5), new Chapter("Make a name", "makePage", 1), new Chapter("Pick the parts", "partsPage", 2),
             new Chapter("Spell it", "spellPage", 3), new Chapter("Say it", "sayPage", 4), new Chapter("Check it", "checkPage", 5));
         Fill(craft, guide.kinds.Select(k => new Option(k.kind == "Avel" ? "an Avel" : A(k.kind.ToLowerInvariant()), k.kind)).ToArray());
         Find<FrameworkElement>("rulesPage").DataContext = guide;
@@ -257,6 +261,14 @@ class App
             box.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) ShowNote(); };
         }
         window.Closing += delegate { CommitNote(); };
+        window.ContentRendered += delegate { LookForUpdate(); };
+        Find<Button>("updateYes").Click += delegate { InstallUpdate(); };
+        Find<Button>("updatePage").Click += delegate { Process.Start(Update.Page); };
+        Find<Button>("updateNo").Click += delegate
+        {
+            Show("updateField", false, window);
+            FocusOpenBand();
+        };
         // Windows sends these for Alt+Left, Alt+Right and the back and forward buttons of a mouse.
         window.CommandBindings.Add(new CommandBinding(NavigationCommands.BrowseBack,
             delegate { Travel(-1); }, delegate(object sender, CanExecuteRoutedEventArgs e) { e.CanExecute = step > 0; }));
@@ -1005,6 +1017,50 @@ class App
             File.WriteAllBytes(dialog.FileName, Card.Png(item, withName));
             Say("Saved " + Path.GetFileName(dialog.FileName) + ".");
         });
+    }
+
+    static string ThisFile { get { return Assembly.GetExecutingAssembly().Location; } }
+
+    async void LookForUpdate()
+    {
+        var current = Assembly.GetExecutingAssembly().GetName().Version;
+        try
+        {
+            update = await Task.Run(() => Update.Check(current));
+            if (update != null)
+            {
+                Find<TextBlock>("updateText").Text = "Othéla " + update.Version + " is available. You have " + current.ToString(3)
+                    + ". Update now? Othéla will restart.";
+                Show("updateField", true, window);
+            }
+            await Task.Run(() => Update.Clean(ThisFile));
+        }
+        // Without an internet connection the application works as it is.
+        catch (Exception) { }
+    }
+
+    async void InstallUpdate()
+    {
+        var text = Find<TextBlock>("updateText");
+        Show("updateYes", false, window);
+        Show("updateNo", false, window);
+        FocusOpenBand();
+        text.Text = "Downloading Othéla " + update.Version + "…";
+        try
+        {
+            await Task.Run(() => update.Install(ThisFile, update.Download()));
+            // The new copy reads the saved names when it opens.
+            CommitNote();
+            Process.Start(ThisFile);
+            window.Close();
+        }
+        catch (Win32Exception) { text.Text = "Othéla is updated. Close it and open it again."; }
+        catch (Exception x)
+        {
+            text.Text = "Could not update. " + (x is UnauthorizedAccessException ? "Windows does not allow changes in the folder of Othéla." : x.Message);
+            Show("updatePage", true, window);
+            Show("updateNo", true, window);
+        }
     }
 
     void Try(string failed, Action change)

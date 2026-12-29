@@ -57,6 +57,17 @@ static class Check
         That(guide.Groups.Sum(g => g.Rules.Count) == guide.rules.Count
             && guide.Vowels.Count + guide.Pairs.Count + guide.Consonants.Count == guide.letters.Count, "the page shows every rule and letter");
 
+        // The plain list says the same as the other parts.
+        var brief = guide.plain.SelectMany(p => p.groups).SelectMany(g => g.rules).ToList();
+        Func<string, string[]> listed = title => Regex.Matches(brief.First(r => r.title == title).text.Split('.')[0], @"\b[a-zé]+\b").Cast<Match>()
+            .Select(m => m.Value).Where(w => w != "and").OrderBy(w => w, StringComparer.Ordinal).ToArray();
+        Func<System.Collections.Generic.IEnumerable<string>, string[]> sorted = all => all.OrderBy(w => w, StringComparer.Ordinal).ToArray();
+        That(listed("Vowels").SequenceEqual(sorted(guide.Vowels.Select(l => l.spelling).Where(s => s != "y"))), "the plain list has every vowel");
+        That(listed("Consonants").SequenceEqual(sorted(guide.Consonants.Select(l => l.spelling).Where(s => s.Length == 1))), "the plain list has every consonant");
+        That(listed("Vowel pairs").SequenceEqual(sorted(guide.Pairs.Select(l => l.spelling))), "the plain list has every vowel pair");
+        foreach (var k in guide.kinds)
+            That(brief.Last(r => r.title == k.kind).text.EndsWith(": " + k.pattern_example + "."), "the plain list writes a full name for " + k.kind);
+
         var plain = names.Rows.SelectMany(r => new[] { Names.Plain(r.name), Names.Plain(r.label) }).Distinct().ToList();
         foreach (var name in guide.steps.Select(s => s.invented).Concat(guide.kinds.Select(k => k.invented.name)).Distinct())
         {
@@ -85,6 +96,32 @@ static class Check
                 That(string.IsNullOrEmpty(e.leaning) || e.leaning == "mixed" || e.leaning == row.association, e.example + " is not " + e.leaning);
             }
         }
+    }
+
+    static void Updates()
+    {
+        Func<string, string, Update> read = (tag, digest) => Update.Read("{\"tag_name\":\"" + tag
+            + "\",\"body\":\"x\",\"assets\":[{\"name\":\"Othela.exe\",\"browser_download_url\":\"u\",\"digest\":" + digest + "}]}", new Version(2, 9, 0, 0));
+        // The digest of the three letters "new".
+        const string good = "\"sha256:11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437\"";
+        That(read("v2.10.0", good).Version.ToString() == "2.10.0" && read("v2.9.1", good) != null, "a newer version is offered");
+        That(read("v2.9.0", good) == null && read("v2.8.5", good) == null && read("beta", good) == null, "only a newer version is offered");
+        That(read("v3.0.0", "null") == null && Update.Read("{\"tag_name\":\"v3.0.0\",\"assets\":[]}", new Version(2, 9)) == null,
+            "a release without a file to verify is not offered");
+
+        var folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(folder, "Othela.exe");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(path, "now");
+        var refused = false;
+        try { read("v3.0.0", good).Install(path, Encoding.ASCII.GetBytes("ne")); }
+        catch (IOException) { refused = true; }
+        That(refused && File.ReadAllText(path) == "now", "a damaged download is refused");
+        read("v3.0.0", good).Install(path, Encoding.ASCII.GetBytes("new"));
+        That(File.ReadAllText(path) == "new" && File.ReadAllText(path + ".old") == "now", "an update takes the place of the application");
+        Update.Clean(path);
+        That(Directory.GetFiles(folder).Length == 1, "an update leaves nothing behind");
+        Directory.Delete(folder, true);
     }
 
     // Arguments: the resource file to write and the folder of typefaces to put in it.
@@ -202,6 +239,7 @@ static class Check
         That(OneLetterApart("orsen", "torsen") && OneLetterApart("tovi", "tovo") && OneLetterApart("sel", "sela")
             && !OneLetterApart("orsen", "torsel"), "names one letter apart");
         Rules(names);
+        Updates();
 
         var tiles = names.Rows.Select(r => r.name).Distinct().Select(n => string.Join(" ", Tile.Parts(n))).ToList();
         That(tiles.Distinct().Count() > tiles.Count * 0.75, "most names have a tile of their own");

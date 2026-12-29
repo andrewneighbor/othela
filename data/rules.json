@@ -3,6 +3,92 @@
     "title": "Make an Othéla name",
     "text": "Say Othéla as Oh-THAY-la. Start with what you’re naming, then listen for the part you want someone to remember. You can join any opening to any ending, even across groups."
   },
+  "plain": [
+    {
+      "title": "Always",
+      "text": "Every name follows these.",
+      "groups": [
+        {"title": "Letters", "rules": [
+          {"title": "Vowels", "text": "a, e, é, i, o and u."},
+          {"title": "Consonants", "text": "b, c, d, f, g, h, l, m, n, p, r, s, t and v."},
+          {"title": "Not used", "text": "j, k, q, w, x and z, or the pair gr."},
+          {"title": "h", "text": "Only as the first letter or right after t."},
+          {"title": "y", "text": "Only in ay and ey."},
+          {"title": "Vowel pairs", "text": "Only ai, ia, ie, au, ae, ua, ea, éa, ey, ay and io. Never three vowels in a row."},
+          {"title": "Double letters", "text": "Only rr and ss."},
+          {"title": "Three consonants", "text": "Only str, ldr, ndr, scr, lth, mbr and lcr. Never four in a row."}
+        ]},
+        {"title": "Accent", "rules": [
+          {"title": "é", "text": "One at most, and never as the first letter."},
+          {"title": "Other accents", "text": "None."}
+        ]},
+        {"title": "Shape", "rules": [
+          {"title": "One word", "text": "A capital first, then lowercase. No spaces, hyphens or apostrophes."},
+          {"title": "Length", "text": "4 to 11 letters and 2 to 5 beats. A beat is one vowel sound."},
+          {"title": "Counting beats", "text": "ai, au, ay and ey are one beat each. Every other vowel is a beat of its own."},
+          {"title": "Start", "text": "A vowel, one consonant, or br, dr, tr or th."},
+          {"title": "End", "text": "A vowel, or d, l, n, r, s, v, nd, st or th."}
+        ]},
+        {"title": "Sound", "rules": [
+          {"title": "Stress", "text": "On é. Without é, on the second-to-last beat."},
+          {"title": "Vowels", "text": "a is ah, e is eh, é is ay, i is ee, o is oh and u is oo."},
+          {"title": "One-beat pairs", "text": "ai and ay sound like “eye”, au like “ow” in “now”, and ey like “ay” in “day”."},
+          {"title": "c", "text": "Like s before e, é and i. Like k everywhere else."},
+          {"title": "g", "text": "Always hard, as in “gate”."},
+          {"title": "r", "text": "One quick tap of the tongue. Two taps for rr."},
+          {"title": "th", "text": "As in “thin”."},
+          {"title": "Last e", "text": "Always spoken, as eh."}
+        ]}
+      ]
+    },
+    {
+      "title": "Usually",
+      "text": "Good habits. Break one when you have a reason.",
+      "groups": [
+        {"title": "Building", "rules": [
+          {"title": "Two parts", "text": "Join an opening and an ending. Any opening can take any ending."},
+          {"title": "Opening", "text": "One or two beats, ending in a consonant if the ending starts with a vowel."},
+          {"title": "Joining", "text": "Write the parts together. Drop a letter or beat that repeats."},
+          {"title": "Crowded joins", "text": "Add a or e between the parts, or shorten the opening."},
+          {"title": "é or e", "text": "Choose é for a strong ay sound, within the last three beats. About one name in five has it."},
+          {"title": "Rare letters", "text": "Use y very little."}
+        ]},
+        {"title": "Beats", "rules": [
+          {"title": "2 to 4", "text": "People, settlements, landscapes and ceremonies."},
+          {"title": "3 to 4", "text": "Households, Aveli and institutions."}
+        ]},
+        {"title": "Gender", "rules": [
+          {"title": "Feminine", "text": "The endings -ia, -ira and -éla."},
+          {"title": "Masculine", "text": "The endings -avo and -os."},
+          {"title": "Neutral", "text": "The ending -u."},
+          {"title": "Inherited", "text": "Anyone can inherit any given name, unchanged."}
+        ]},
+        {"title": "Full names", "rules": [
+          {"title": "Person", "text": "Given name, household, then the Avel: Avoren Maureli, member of Avel Solmaré."},
+          {"title": "Household", "text": "After the given name: Melia Maureli."},
+          {"title": "Avel", "text": "After the word Avel: Avel Virédava."},
+          {"title": "Settlement", "text": "Alone: Saldéra."},
+          {"title": "Landscape", "text": "With the feature it names: Lake Selcén."},
+          {"title": "Institution", "text": "With the work it does: The Vadria Pilots."},
+          {"title": "Ceremony", "text": "With what happens: The Tiradén First Drawing."}
+        ]}
+      ]
+    },
+    {
+      "title": "Avoid",
+      "text": "These make a name harder to use.",
+      "groups": [
+        {"title": "Endings", "rules": [
+          {"title": "-lun", "text": "In new settlement names."},
+          {"title": "-ove", "text": "As an ending for offices."}
+        ]},
+        {"title": "Look-alikes", "rules": [
+          {"title": "Nearby names", "text": "With the same last three letters, or almost the same sound."},
+          {"title": "Taken names", "text": "Search Look up before you keep a name."}
+        ]}
+      ]
+    }
+  ],
   "steps": [
     {"title": "Choose a place", "text": "Name a ferry town by making up a two-beat opening you can call across the water.", "invented": "Dalmar"},
     {"title": "Try a short ending", "text": "Add -ain for a short finish that rhymes with “line”.", "invented": "Dalmarain"},
