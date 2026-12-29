@@ -2,16 +2,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:o="clr-namespace:;assembly=Othela"
         Title="Othéla" Width="1120" Height="740" MinWidth="880" MinHeight="560"
-        WindowStartupLocation="CenterScreen" Background="{DynamicResource Navy}" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Frame}" UseLayoutRounding="True"
         FontFamily="pack://application:,,,/fonts/#Gabarito" FontWeight="Medium" FontSize="17" Foreground="{DynamicResource Pale}">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
   <Window.Resources>
-    <SolidColorBrush x:Key="Navy" Color="#0F2350"/>
-    <SolidColorBrush x:Key="Raised" Color="#223A74"/>
-    <SolidColorBrush x:Key="Pale" Color="#C9D6F2"/>
-    <SolidColorBrush x:Key="Yolk" Color="#FFC629"/>
+    <!-- The colors are in Look, in Tile.cs. They change while the window is open, so they are always DynamicResource. -->
     <FontFamily x:Key="NameFont">pack://application:,,,/fonts/#Bricolage Grotesque 96pt ExtraBold 14pt</FontFamily>
 
     <!-- Two rings, so one of them shows on every glaze. -->
@@ -21,7 +18,7 @@
           <ControlTemplate>
             <Grid Margin="1">
               <Rectangle StrokeThickness="2" Stroke="White"/>
-              <Rectangle Margin="2" StrokeThickness="2" Stroke="{StaticResource Navy}"/>
+              <Rectangle Margin="2" StrokeThickness="2" Stroke="{DynamicResource Frame}"/>
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -45,16 +42,16 @@
     <Style TargetType="TextBox">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="CaretBrush" Value="White"/>
-      <Setter Property="SelectionBrush" Value="{StaticResource Yolk}"/>
+      <Setter Property="SelectionBrush" Value="{DynamicResource Yolk}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TextBox">
-            <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource Yolk}" BorderThickness="0,0,0,2">
+            <Border x:Name="b" Background="Transparent" BorderBrush="{DynamicResource Yolk}" BorderThickness="0,0,0,2">
               <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -74,10 +71,11 @@
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Yolk}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Yolk}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Frame}"/>
               </Trigger>
               <Trigger Property="IsHighlighted" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Navy}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Pick}"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -87,7 +85,7 @@
     </Style>
 
     <Style TargetType="ComboBox">
-      <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusWord}"/>
       <Setter Property="MaxDropDownHeight" Value="420"/>
@@ -99,10 +97,10 @@
                             IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                 <ToggleButton.Template>
                   <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource Yolk}" BorderThickness="0,0,0,2"/>
+                    <Border x:Name="b" Background="Transparent" BorderBrush="{DynamicResource Yolk}" BorderThickness="0,0,0,2"/>
                     <ControlTemplate.Triggers>
-                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
-                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+                      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/></Trigger>
+                      <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/></Trigger>
                     </ControlTemplate.Triggers>
                   </ControlTemplate>
                 </ToggleButton.Template>
@@ -110,7 +108,7 @@
               <TextBlock Text="{Binding SelectedItem.Text, RelativeSource={RelativeSource TemplatedParent}}" Foreground="White" IsHitTestVisible="False" Margin="0,2,0,3"/>
               <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Top" VerticalOffset="-6"
                      IsOpen="{TemplateBinding IsDropDownOpen}">
-                <Border Background="#F3F8F8" BorderBrush="{StaticResource Navy}" BorderThickness="2"
+                <Border Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Pick}" BorderThickness="2"
                         MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
                   <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -138,16 +136,16 @@
     </Style>
 
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Plain}">
-      <Setter Property="Background" Value="{StaticResource Yolk}"/>
-      <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+      <Setter Property="Background" Value="{DynamicResource Yolk}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Frame}"/>
       <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
       <Setter Property="FontWeight" Value="ExtraBold"/>
       <Setter Property="FontSize" Value="37"/>
       <Setter Property="Width" Value="250"/>
       <Setter Property="Padding" Value="0,0,0,4"/>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FFD968"/></Trigger>
-        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#F0B400"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource YolkHover}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource YolkPressed}"/></Trigger>
       </Style.Triggers>
     </Style>
 
@@ -184,11 +182,11 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource Yolk}" BorderThickness="0,0,0,2">
+            <Border x:Name="b" Background="Transparent" BorderBrush="{DynamicResource Yolk}" BorderThickness="0,0,0,2">
               <ContentPresenter Margin="0,2,0,3"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
@@ -196,16 +194,16 @@
     </Style>
 
     <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource Plain}">
-      <Setter Property="Background" Value="{StaticResource Raised}"/>
+      <Setter Property="Background" Value="{DynamicResource Raised}"/>
       <Setter Property="Foreground" Value="White"/>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#2F4A8C"/></Trigger>
-        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#6F82B4"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource RaisedHover}"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Off}"/></Trigger>
       </Style.Triggers>
     </Style>
 
     <Style x:Key="MenuChoice" TargetType="MenuItem">
-      <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="MenuItem">
@@ -219,7 +217,7 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True"><Setter TargetName="check" Property="Visibility" Value="Visible"/></Trigger>
               <Trigger Property="IsHighlighted" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Navy}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Pick}"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
@@ -236,7 +234,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ContextMenu">
-            <Border Background="#F3F8F8" BorderBrush="{StaticResource Navy}" BorderThickness="2">
+            <Border Background="{DynamicResource Paper}" BorderBrush="{DynamicResource Pick}" BorderThickness="2">
               <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
             </Border>
           </ControlTemplate>
@@ -247,7 +245,7 @@
     <Style x:Key="Caption" TargetType="Button">
       <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
       <Setter Property="Focusable" Value="False"/>
-      <Setter Property="Foreground" Value="{StaticResource Pale}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Pale}"/>
       <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
       <Setter Property="FontSize" Value="10"/>
       <Setter Property="Width" Value="46"/>
@@ -267,7 +265,7 @@
     </Style>
 
     <Style x:Key="NavItem" TargetType="ListBoxItem">
-      <Setter Property="Foreground" Value="{StaticResource Pale}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Pale}"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="AutomationProperties.HelpText" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
@@ -277,12 +275,34 @@
             <Border x:Name="b" Background="Transparent" Padding="11,6,11,7"><ContentPresenter/></Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Raised}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/>
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Yolk}"/>
-                <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Yolk}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Frame}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="LookItem" TargetType="ListBoxItem" BasedOn="{StaticResource NavItem}">
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Tag, RelativeSource={RelativeSource Self}}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="b" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Raised}"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Yolk}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Frame}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -295,7 +315,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ScrollBar">
-            <Grid Background="{StaticResource Navy}">
+            <Grid Background="{DynamicResource Frame}">
               <Track x:Name="PART_Track" IsDirectionReversed="True">
                 <Track.DecreaseRepeatButton>
                   <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
@@ -306,7 +326,7 @@
                 <Track.Thumb>
                   <Thumb MinHeight="30">
                     <Thumb.Template>
-                      <ControlTemplate TargetType="Thumb"><Border Background="#86B4E6" Margin="3,2"/></ControlTemplate>
+                      <ControlTemplate TargetType="Thumb"><Border Background="{DynamicResource Thumb}" Margin="3,2"/></ControlTemplate>
                     </Thumb.Template>
                   </Thumb>
                 </Track.Thumb>
@@ -330,13 +350,14 @@
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
             <Grid Background="Transparent">
-              <o:Face x:Name="face" Item="{Binding}" Saved="{Binding Saved}" Wording="{Binding Wording}" Height="{DynamicResource ClosedHeight}" VerticalAlignment="Top">
+              <o:Face x:Name="face" Item="{Binding}" Saved="{Binding Saved}" Wording="{Binding Wording}" Ink="{Binding Glaze.Ink}" Height="{DynamicResource ClosedHeight}" VerticalAlignment="Top">
                 <o:Face.CacheMode><BitmapCache SnapsToDevicePixels="True"/></o:Face.CacheMode>
               </o:Face>
-              <StackPanel x:Name="quick" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed">
-                <Button Tag="copy" Style="{StaticResource OnBand}" Padding="13,4,13,5" Focusable="False" Content="Copy"
+              <StackPanel x:Name="quick" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,5,0" Visibility="Collapsed"
+                          Background="{Binding Glaze.Ground}">
+                <Button Tag="copy" Style="{StaticResource OnBand}" Margin="3" Padding="13,4,13,5" Focusable="False" Content="Copy"
                         Visibility="{Binding CanCopy, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding Text, StringFormat=Copy {0}}"/>
-                <Button Tag="save" Style="{StaticResource OnBand}" Padding="13,4,13,5" Focusable="False" Content="{Binding SaveLabel}"
+                <Button Tag="save" Style="{StaticResource OnBand}" Margin="3" Padding="13,4,13,5" Focusable="False" Content="{Binding SaveLabel}"
                         Visibility="{Binding CanSave, Converter={StaticResource Shown}}" AutomationProperties.HelpText="{Binding Text}"/>
               </StackPanel>
               <DockPanel x:Name="full" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="24,0,0,18" Visibility="Collapsed"
@@ -389,7 +410,6 @@
     </Style>
 
     <!-- The rules. -->
-    <SolidColorBrush x:Key="Paper" Color="#F3F8F8"/>
     <Style x:Key="Big" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
       <Setter Property="FontWeight" Value="ExtraBold"/>
@@ -411,7 +431,7 @@
       <Setter Property="HorizontalAlignment" Value="Left"/>
     </Style>
     <Style x:Key="Soft" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="#40527F"/>
+      <Setter Property="Foreground" Value="{DynamicResource Faint}"/>
       <Setter Property="FontSize" Value="15"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
@@ -445,7 +465,7 @@
         <TextBlock Style="{StaticResource Big}" FontSize="32" Text="{Binding spelling}" Width="58" Margin="0,-9,0,0"/>
         <StackPanel>
           <TextBlock Text="{Binding say}" TextWrapping="Wrap"/>
-          <TextBlock Style="{StaticResource Soft}"><Run Text="{Binding example, Mode=OneWay}" FontFamily="{StaticResource NameFont}" FontWeight="ExtraBold" Foreground="{StaticResource Navy}"/><Run Text=". "/><Run Text="{Binding note, Mode=OneWay}"/></TextBlock>
+          <TextBlock Style="{StaticResource Soft}"><Run Text="{Binding example, Mode=OneWay}" FontFamily="{StaticResource NameFont}" FontWeight="ExtraBold" Foreground="{DynamicResource Ink}"/><Run Text=". "/><Run Text="{Binding note, Mode=OneWay}"/></TextBlock>
         </StackPanel>
       </DockPanel>
     </DataTemplate>
@@ -460,8 +480,8 @@
           <TextBlock Style="{StaticResource Soft}" Text="{Binding why}" Margin="0,1,0,0"/>
         </StackPanel>
         <StackPanel Grid.Column="2">
-          <TextBlock x:Name="like" TextWrapping="Wrap"><Run Text="Like " Foreground="#40527F"/><Run Text="{Binding Like, Mode=OneWay}"/></TextBlock>
-          <TextBlock x:Name="not" TextWrapping="Wrap"><Run Text="Not " Foreground="#40527F"/><Run Text="{Binding Not, Mode=OneWay}" TextDecorations="Strikethrough"/></TextBlock>
+          <TextBlock x:Name="like" TextWrapping="Wrap"><Run Text="Like " Foreground="{DynamicResource Faint}"/><Run Text="{Binding Like, Mode=OneWay}"/></TextBlock>
+          <TextBlock x:Name="not" TextWrapping="Wrap"><Run Text="Not " Foreground="{DynamicResource Faint}"/><Run Text="{Binding Not, Mode=OneWay}" TextDecorations="Strikethrough"/></TextBlock>
         </StackPanel>
       </Grid>
       <DataTemplate.Triggers>
@@ -488,9 +508,9 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="TextDecorations" Value="Underline"/></Trigger>
               <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="b" Property="Background" Value="{StaticResource Paper}"/>
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource Paper}"/>
                 <Setter TargetName="t" Property="TextDecorations" Value="{x:Null}"/>
-                <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -512,15 +532,25 @@
     </DockPanel.Style>
 
     <DockPanel DockPanel.Dock="Top" Height="56">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Height="34">
-        <Button x:Name="minimize" Style="{StaticResource Caption}" Tag="#223A74" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
-        <Button x:Name="maximize" Style="{StaticResource Caption}" Tag="#223A74" Content="&#xE922;" AutomationProperties.Name="Maximize or restore"/>
-        <Button x:Name="close" Style="{StaticResource Caption}" Tag="#CB3A26" Content="&#xE8BB;" AutomationProperties.Name="Close"/>
+      <StackPanel DockPanel.Dock="Right">
+        <StackPanel Orientation="Horizontal" Height="32">
+          <Button x:Name="minimize" Style="{StaticResource Caption}" Tag="{DynamicResource Raised}" Content="&#xE921;" AutomationProperties.Name="Minimize"/>
+          <Button x:Name="maximize" Style="{StaticResource Caption}" Tag="{DynamicResource Raised}" Content="&#xE922;" AutomationProperties.Name="Maximize or restore"/>
+          <Button x:Name="close" Style="{StaticResource Caption}" Tag="#CB3A26" Content="&#xE8BB;" AutomationProperties.Name="Close"/>
+        </StackPanel>
+        <ListBox x:Name="looks" Height="24" Background="Transparent" BorderThickness="0" Padding="0" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                 ItemContainerStyle="{StaticResource LookItem}" WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="Colors">
+          <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></ListBox.Template>
+          <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBoxItem Tag="Light" ToolTip="Light colors">&#xE706;</ListBoxItem>
+          <ListBoxItem Tag="Night" ToolTip="Night colors">&#xE708;</ListBoxItem>
+          <ListBoxItem Tag="Black" ToolTip="Black colors">&#xEA3B;</ListBoxItem>
+        </ListBox>
       </StackPanel>
       <TextBlock Text="Othéla" FontFamily="{StaticResource NameFont}" FontWeight="ExtraBold" FontSize="27" Foreground="White"
                  VerticalAlignment="Center" Margin="24,0,14,3"/>
       <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,0,10,0">
-        <ListBox x:Name="nav" Background="Transparent" BorderThickness="0" Padding="0" Foreground="{StaticResource Pale}"
+        <ListBox x:Name="nav" TabIndex="1" Background="Transparent" BorderThickness="0" Padding="0" Foreground="{DynamicResource Pale}"
                  WindowChrome.IsHitTestVisibleInChrome="True" AutomationProperties.Name="What to name"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
           <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
@@ -539,7 +569,7 @@
     </DockPanel>
 
     <!-- Asks about a newer version. -->
-    <DockPanel x:Name="updateField" DockPanel.Dock="Top" Background="{StaticResource Raised}" Visibility="Collapsed">
+    <DockPanel x:Name="updateField" DockPanel.Dock="Top" Background="{DynamicResource Raised}" Visibility="Collapsed">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button x:Name="updateYes" Style="{StaticResource Primary}" FontSize="19" Width="Auto" Padding="24,8,24,11">Yes, update</Button>
         <Button x:Name="updatePage" Style="{StaticResource Primary}" FontSize="19" Width="Auto" Padding="24,8,24,11" Visibility="Collapsed">Download page</Button>
@@ -658,8 +688,8 @@
         </ListBox.Template>
       </ListBox>
       <!-- The rules cover the bands. A part of the page is on screen at a time. -->
-      <DockPanel x:Name="rulesPage" Background="{StaticResource Paper}" TextElement.Foreground="{StaticResource Navy}">
-        <ListBox x:Name="chapters" DockPanel.Dock="Top" Height="50" Background="{StaticResource Navy}" BorderThickness="0" Padding="0"
+      <DockPanel x:Name="rulesPage" Background="{DynamicResource Paper}" TextElement.Foreground="{DynamicResource Ink}">
+        <ListBox x:Name="chapters" DockPanel.Dock="Top" Height="50" Background="{DynamicResource Frame}" BorderThickness="0" Padding="0"
                  ItemContainerStyle="{StaticResource Chapter}" AutomationProperties.Name="Parts of the rules">
           <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></ListBox.Template>
           <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
@@ -707,7 +737,7 @@
                         <TextBlock Text="{Binding title}" Style="{StaticResource Big}" FontSize="20"/>
                         <TextBlock Text="{Binding text}" FontSize="16" TextWrapping="Wrap"/>
                       </StackPanel>
-                      <o:Tiles Grid.Column="2" Word="{Binding invented}" Glaze="{Binding Glaze}"/>
+                      <o:Tiles Grid.Column="2" Word="{Binding invented}" Glaze="{Binding Glaze}" Ink="{Binding Glaze.Ink}"/>
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -732,7 +762,7 @@
                   <TextBlock Style="{StaticResource Big}" FontSize="46" Text="{Binding invented.name}" VerticalAlignment="Center"/>
                   <TextBlock FontSize="18" Text="{Binding invented.spoken}" VerticalAlignment="Center" Margin="22,10,0,0"/>
                 </StackPanel>
-                <o:Tiles Grid.Column="1" Word="{Binding invented.name}" Glaze="{Binding Glaze}"/>
+                <o:Tiles Grid.Column="1" Word="{Binding invented.name}" Glaze="{Binding Glaze}" Ink="{Binding Glaze.Ink}"/>
               </Grid>
               <TextBlock Style="{StaticResource Heading}" Text="Openings"/>
               <TextBlock Margin="24,0,24,10" TextWrapping="Wrap" Text="These work well. You can also make up your own."/>

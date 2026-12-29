@@ -1,6 +1,7 @@
 // How a name looks: its glazed tile, its lettering, and the band that shows both.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -8,34 +9,72 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-// One set of colors. A band takes its glaze from its place in the list, so neighbors never match.
-public class Glaze
+// The colors of the whole application: light, night or black.
+public static class Look
 {
-    public Brush[] Colors;
-    public Brush Ground { get { return Colors[0]; } }
-    public Brush Ink { get; private set; }
+    public static readonly string[] All = { "Light", "Night", "Black" };
+    public static int Now { get; private set; }
 
-    static readonly Glaze[] All =
+    // The colors in Window.xaml, one for each look.
+    public static readonly Dictionary<string, string[]> Colors = new Dictionary<string, string[]>
     {
-        new Glaze("#F3F8F8 #1B3A9E #86B4E6 #FFC629", "#0F2350"),
-        new Glaze("#FFC629 #0F2350 #FFFFFF #D4402B", "#0F2350"),
-        new Glaze("#0E7A62 #D6F2E4 #FFC629 #FFC629", "#FFFFFF"),
-        new Glaze("#CB3A26 #FFE1DA #0F2350 #FFC629", "#FFFFFF"),
-        new Glaze("#86B4E6 #0F2350 #FFFFFF #FFC629", "#0F2350"),
-        new Glaze("#1B3A9E #F3F8F8 #86B4E6 #FFC629", "#FFFFFF"),
+        { "Frame", new[] { "#0F2350", "#0A1024", "#0C0B0D" } },
+        { "Raised", new[] { "#223A74", "#1A2547", "#2A282E" } },
+        { "RaisedHover", new[] { "#2F4A8C", "#26345F", "#3A3740" } },
+        { "Off", new[] { "#6F82B4", "#5E6C95", "#6F6B76" } },
+        { "Pale", new[] { "#C9D6F2", "#AEBCDD", "#BDB8C2" } },
+        { "Yolk", new[] { "#FFC629", "#F2B91F", "#FFC629" } },
+        { "YolkHover", new[] { "#FFD968", "#FFCC47", "#FFD968" } },
+        { "YolkPressed", new[] { "#F0B400", "#D9A20F", "#F0B400" } },
+        { "Thumb", new[] { "#86B4E6", "#4A64A6", "#5D5866" } },
+        // The rules and the menus.
+        { "Paper", new[] { "#F3F8F8", "#111A33", "#151417" } },
+        { "Ink", new[] { "#0F2350", "#E8EEFB", "#F1EEF3" } },
+        { "Faint", new[] { "#40527F", "#9AA9CF", "#A29DA9" } },
+        { "Pick", new[] { "#0F2350", "#34498A", "#4A4651" } },
     };
 
-    // Bare clay, for names that are not available. It has no pattern.
-    public static readonly Glaze Clay = new Glaze("#B9B4AE", "#302E2B");
-
-    // Ground, figure, second color and light, in the order of Tile.Paint.
-    Glaze(string colors, string ink)
+    public static void Use(int look)
     {
-        Colors = colors.Split(' ').Select(Solid).ToArray();
-        Ink = Solid(ink);
+        Now = look;
+        foreach (var color in Colors) Application.Current.Resources[color.Key] = Glaze.Solid(color.Value[look]);
+        Glaze.LookChanged();
+    }
+}
+
+// One set of colors. A band takes its glaze from its place in the list, so neighbors never match.
+public class Glaze : INotifyPropertyChanged
+{
+    readonly Brush[][] looks;
+    public event PropertyChangedEventHandler PropertyChanged;
+    public Brush[] Colors { get { return looks[Look.Now]; } }
+    public Brush Ground { get { return Colors[0]; } }
+    public Brush Ink { get { return Colors[4]; } }
+
+    // Each look has a ground, figure, second color and light, in the order of Tile.Paint, and the ink of the name.
+    static readonly Glaze[] All =
+    {
+        new Glaze("#F3F8F8 #1B3A9E #86B4E6 #FFC629 #0F2350", "#1D2747 #6F93E6 #34498A #FFC629 #EDF2FD", "#17161A #CDD6DE #4A6FE6 #FFC629 #F3F8F8"),
+        new Glaze("#FFC629 #0F2350 #FFFFFF #D4402B #0F2350", "#6E4300 #F2B632 #A06A08 #FF8A66 #FFE7AE", "#201E22 #FFC629 #7A5B0A #FF6A50 #FFC629"),
+        new Glaze("#0E7A62 #D6F2E4 #FFC629 #FFC629 #FFFFFF", "#083D32 #46AE8E #C8981C #FFC629 #D9F5E8", "#17161A #37AD89 #14503F #FFC629 #56CFAA"),
+        new Glaze("#CB3A26 #FFE1DA #0F2350 #FFC629 #FFFFFF", "#641C12 #EC7B63 #2A0D14 #FFC629 #FFE4DD", "#201E22 #E8604A #6B221A #FFC629 #FF846E"),
+        new Glaze("#86B4E6 #0F2350 #FFFFFF #FFC629 #0F2350", "#21486A #86B4E6 #0F2740 #FFC629 #E2F0FC", "#17161A #86B4E6 #2E4A68 #FFC629 #A3CAF3"),
+        new Glaze("#1B3A9E #F3F8F8 #86B4E6 #FFC629 #FFFFFF", "#152B7C #7D9EF0 #0C1848 #FFC629 #E8EEFF", "#201E22 #5478EE #1F2F74 #FFC629 #94ADFF"),
+    };
+
+    // Bare clay, for names that are not available. It has no pattern, so only the ground and the ink show.
+    public static readonly Glaze Clay = new Glaze("#B9B4AE #B9B4AE #B9B4AE #B9B4AE #302E2B", "#3A3734 #3A3734 #3A3734 #3A3734 #CFC8C0", "#2B2A2C #2B2A2C #2B2A2C #2B2A2C #A8A3A0");
+
+    Glaze(params string[] looks) { this.looks = looks.Select(l => l.Split(' ').Select(Solid).ToArray()).ToArray(); }
+
+    // An empty name means that every property may have changed.
+    public static void LookChanged()
+    {
+        foreach (var glaze in All.Concat(new[] { Clay }))
+            if (glaze.PropertyChanged != null) glaze.PropertyChanged(glaze, new PropertyChangedEventArgs(""));
     }
 
-    static Brush Solid(string color)
+    public static Brush Solid(string color)
     {
         var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
         brush.Freeze();
@@ -285,6 +324,8 @@ public class Tiles : FrameworkElement
 
     public static readonly DependencyProperty WordProperty = Add("Word", typeof(string));
     public static readonly DependencyProperty GlazeProperty = Add("Glaze", typeof(Glaze));
+    // Bound to the ink of the glaze, so a new look draws the tiles again.
+    public static readonly DependencyProperty InkProperty = Add("Ink", typeof(Brush));
     public string Word { get { return (string)GetValue(WordProperty); } set { SetValue(WordProperty, value); } }
     public Glaze Glaze { get { return (Glaze)GetValue(GlazeProperty); } set { SetValue(GlazeProperty, value); } }
 
@@ -350,6 +391,8 @@ public class Face : FrameworkElement
     public static readonly DependencyProperty SavedProperty = Add("Saved", typeof(bool), false);
     // The group and note of a saved name can change while its band is on screen.
     public static readonly DependencyProperty WordingProperty = Add("Wording", typeof(string), "");
+    // Bound to the ink of the glaze, so a new look draws the band again.
+    public static readonly DependencyProperty InkProperty = Add("Ink", typeof(Brush), null);
     // The width left of the tiles, which limits the row of buttons.
     public static readonly DependencyProperty RoomProperty =
         DependencyProperty.Register("Room", typeof(double), typeof(Face), new PropertyMetadata(0.0));

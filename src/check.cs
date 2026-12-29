@@ -13,6 +13,42 @@ static class Check
         if (!ok) { Console.Error.WriteLine("FAILED: " + what); Environment.Exit(1); }
     }
 
+    static double Light(string color)
+    {
+        var c = new[] { 1, 3, 5 }.Select(i => Convert.ToInt32(color.Substring(i, 2), 16) / 255.0)
+            .Select(v => v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).ToArray();
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    // Small text needs 4.5 to 1.
+    static void Readable(object text, object ground, string what)
+    {
+        // A brush writes its color as #FFRRGGBB.
+        double a = Light("#" + text.ToString().Substring(text.ToString().Length - 6)), b = Light("#" + ground.ToString().Substring(ground.ToString().Length - 6));
+        That((Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05) >= 4.5, what + " is hard to read");
+    }
+
+    static void Looks()
+    {
+        new System.Windows.Application();
+        for (var look = 0; look < Look.All.Length; look++)
+        {
+            Look.Use(look);
+            var name = " in " + Look.All[look];
+            foreach (var glaze in Enumerable.Range(0, 6).Select(Glaze.At).Concat(new[] { Glaze.Clay }))
+                Readable(glaze.Ink, glaze.Ground, "a name on " + glaze.Ground + name);
+            foreach (var pair in new[] { "Ink Paper", "Faint Paper", "Pale Frame", "Frame Yolk", "Frame YolkHover", "Frame YolkPressed" })
+                Readable(Look.Colors[pair.Split(' ')[0]][look], Look.Colors[pair.Split(' ')[1]][look], pair + name);
+            foreach (var ground in new[] { "Frame", "Raised", "RaisedHover", "Pick" })
+                Readable("#FFFFFF", Look.Colors[ground][look], "white on " + ground + name);
+        }
+        // WPF says nothing about a color it cannot find, and a style with the same key hides the color.
+        var window = File.ReadAllText(@"src\Window.xaml");
+        That(!Look.Colors.Keys.Any(k => window.Contains("x:Key=\"" + k + "\"")), "a color and a style have the same key");
+        foreach (Match m in Regex.Matches(window, @"\{DynamicResource (\w+)\}"))
+            That(Look.Colors.ContainsKey(m.Groups[1].Value) || m.Groups[1].Value.EndsWith("Height"), "unknown color " + m.Groups[1].Value);
+    }
+
     static int Beats(string s) { return Regex.Matches(s.ToLowerInvariant(), "ai|au|ay|ey|[aeéiouy]").Count; }
 
     // The "always" rules of the guide. Returns what a name breaks, or nothing.
@@ -240,6 +276,7 @@ static class Check
             && !OneLetterApart("orsen", "torsel"), "names one letter apart");
         Rules(names);
         Updates();
+        Looks();
 
         var tiles = names.Rows.Select(r => r.name).Distinct().Select(n => string.Join(" ", Tile.Parts(n))).ToList();
         That(tiles.Distinct().Count() > tiles.Count * 0.75, "most names have a tile of their own");

@@ -23,7 +23,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -133,14 +133,16 @@ class App
     };
 
     readonly Names names = new Names(new Random());
-    readonly SavedNames saved = new SavedNames(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Othela", "saved-names.txt"));
+    static readonly string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Othela");
+    readonly SavedNames saved = new SavedNames(Path.Combine(folder, "saved-names.txt"));
+    // Holds the look that was chosen. Without this file the application follows Windows.
+    readonly string lookFile = Path.Combine(folder, "look.txt");
 
     readonly Window window;
     readonly ListBox nav;
     readonly TextBlock noun, status, startsLabel, startsHint;
     readonly ComboBox tradition, association, form, scope, kind, count, skip, shelf, group, craft;
-    readonly ListBox chapters;
+    readonly ListBox chapters, looks;
     readonly Guide guide = Guide.Load();
     // The choices that a step in the history remembers.
     readonly Selector[] choices;
@@ -161,6 +163,8 @@ class App
     // The saved name whose group and note are in the sentence.
     Item editing;
     bool filling;
+    // The look is changing because Windows changed, not because someone chose it.
+    bool following;
     int step = -1, wipes;
     // A newer version, if there is one.
     Update update;
@@ -177,6 +181,11 @@ class App
     {
         window = (Window)XamlReader.Parse(Names.Resource("Window.xaml"));
         nav = Find<ListBox>("nav");
+        looks = Find<ListBox>("looks");
+        looks.SelectedIndex = StartingLook();
+        Look.Use(looks.SelectedIndex);
+        looks.SelectionChanged += delegate { ChangeLook(); };
+        SystemEvents.UserPreferenceChanged += FollowWindows;
         noun = Find<TextBlock>("noun");
         status = Find<TextBlock>("status");
         startsLabel = Find<TextBlock>("startsLabel");
@@ -261,6 +270,7 @@ class App
             box.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) ShowNote(); };
         }
         window.Closing += delegate { CommitNote(); };
+        window.Closed += delegate { SystemEvents.UserPreferenceChanged -= FollowWindows; };
         window.ContentRendered += delegate { LookForUpdate(); };
         Find<Button>("updateYes").Click += delegate { InstallUpdate(); };
         Find<Button>("updatePage").Click += delegate { Process.Start(Update.Page); };
@@ -288,6 +298,50 @@ class App
         };
         Find<Button>("close").Click += delegate { window.Close(); };
         nav.SelectedIndex = 0;
+    }
+
+    int StartingLook()
+    {
+        try
+        {
+            var look = Array.IndexOf(Look.All, File.ReadAllText(lookFile).Trim());
+            if (look >= 0) return look;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return WindowsLook();
+    }
+
+    static int WindowsLook()
+    {
+        return 0.Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1)) ? 2 : 0;
+    }
+
+    void FollowWindows(object sender, UserPreferenceChangedEventArgs e)
+    {
+        window.Dispatcher.BeginInvoke(new Action(delegate
+        {
+            if (File.Exists(lookFile)) return;
+            following = true;
+            looks.SelectedIndex = WindowsLook();
+            following = false;
+        }));
+    }
+
+    void ChangeLook()
+    {
+        // Ctrl+click clears a selection. There is always a look.
+        if (looks.SelectedIndex < 0) { looks.SelectedIndex = Look.Now; return; }
+        if (looks.SelectedIndex == Look.Now) return;
+        var old = SystemParameters.ClientAreaAnimation && list.HasItems ? Picture() : null;
+        Look.Use(looks.SelectedIndex);
+        Lay(old);
+        if (following) return;
+        Try("Could not remember these colors. ", delegate
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(lookFile, Look.All[Look.Now]);
+        });
     }
 
     static void Fill(Selector box, params Option[] options)
@@ -500,6 +554,12 @@ class App
         Say(next.Status);
         CommandManager.InvalidateRequerySuggested();
         if (focused) FocusOpenBand();
+        Lay(old);
+    }
+
+    // Lays new tiles over a picture of the old ones, if there is one.
+    void Lay(ImageSource old)
+    {
         before.Source = old;
         wipes++;
         if (old != null) Wipe(wipes);

@@ -2,7 +2,7 @@
 
 # Othéla name generator
 
-A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 930 KB. It needs no installation, and it works without an internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
+A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 950 KB. It needs no installation, and it works without an internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
 ## Download
 
@@ -26,7 +26,9 @@ Each name is a band. Choose a band, or use the arrow keys, to open it. Point at 
 - **Rules** explains how to make a name of your own: openings, endings, spelling and sounds.
 - **Save** keeps a name on this computer, in `%APPDATA%\Othela\saved-names.txt`.
 
-The tiles beside a name are drawn from its letters, so a name always has the same pattern. An accented letter lights the center of the tile. The colors only depend on the place in the list.
+The tiles beside a name are drawn from its letters, so a name always has the same pattern. An accented letter lights the center of the tile. The colors depend on the place in the list and on the colors you choose for the window.
+
+Three small buttons at the top right change the colors: **Light** (sun), **Night** (moon) and **Black** (circle). Until you choose one, Othéla follows Windows: Light, or Black when Windows is dark. Saved pictures use the colors on screen. Your choice is kept in `%APPDATA%\Othela\look.txt`; delete that file to follow Windows again.
 
 The generator only gives names that are recorded in the database. It never joins an opening and an ending that have not been approved.
 
@@ -60,7 +62,7 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 | `data/rules.json` | The text of the rules. The build stops if an example or a claim no longer fits the catalog |
 | `src/Names.cs` | Drawing rules, search and saved names |
 | `src/Rules.cs` | Arranges the rules for the window |
-| `src/Tile.cs` | The tiles, the lettering and the bands |
+| `src/Tile.cs` | The colors, the tiles, the lettering and the bands |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `assets/fonts/` | Bricolage Grotesque and Gabarito, under the SIL Open Font License |
 | `src/Update.cs` | Finds and installs a newer version |
