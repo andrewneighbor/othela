@@ -275,6 +275,26 @@ public static class Lettering
     }
 }
 
+// A row of tiles for a name, as many as fit the width.
+public class Tiles : FrameworkElement
+{
+    static DependencyProperty Add(string name, Type type)
+    {
+        return DependencyProperty.Register(name, type, typeof(Tiles), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    }
+
+    public static readonly DependencyProperty WordProperty = Add("Word", typeof(string));
+    public static readonly DependencyProperty GlazeProperty = Add("Glaze", typeof(Glaze));
+    public string Word { get { return (string)GetValue(WordProperty); } set { SetValue(WordProperty, value); } }
+    public Glaze Glaze { get { return (Glaze)GetValue(GlazeProperty); } set { SetValue(GlazeProperty, value); } }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (Word != null && Glaze != null && ActualHeight > 0)
+            Tile.Draw(dc, Word, Glaze, new Point(), ActualHeight, (int)Math.Round(ActualWidth / ActualHeight), 1);
+    }
+}
+
 // Pictures of a name to use outside the application.
 public static class Card
 {

@@ -387,6 +387,109 @@
         </Trigger>
       </Style.Triggers>
     </Style>
+
+    <!-- The rules. -->
+    <SolidColorBrush x:Key="Paper" Color="#F3F8F8"/>
+    <Style x:Key="Big" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
+      <Setter Property="FontWeight" Value="ExtraBold"/>
+    </Style>
+    <Style x:Key="Title" TargetType="TextBlock" BasedOn="{StaticResource Big}">
+      <Setter Property="FontSize" Value="42"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="AutomationProperties.HeadingLevel" Value="Level1"/>
+    </Style>
+    <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource Big}">
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="Margin" Value="24,22,24,8"/>
+      <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+    </Style>
+    <Style x:Key="Lead" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="19"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="MaxWidth" Value="820"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style x:Key="Soft" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#40527F"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <ItemsPanelTemplate x:Key="Wrap"><WrapPanel/></ItemsPanelTemplate>
+
+    <DataTemplate x:Key="Part">
+      <StackPanel Width="102" Margin="0,0,10,12">
+        <TextBlock Style="{StaticResource Big}" FontSize="24" Text="{Binding text}"/>
+        <TextBlock Style="{StaticResource Soft}" Text="{Binding example}"/>
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="Ending">
+      <StackPanel Width="102" Margin="0,0,10,12">
+        <TextBlock Style="{StaticResource Big}" FontSize="24" Text="{Binding text, StringFormat=-{0}}"/>
+        <TextBlock Style="{StaticResource Soft}" Text="{Binding example}"/>
+        <TextBlock x:Name="leaning" Style="{StaticResource Soft}" Text="{Binding leaning}"/>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding leaning}" Value="{x:Null}"><Setter TargetName="leaning" Property="Visibility" Value="Collapsed"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    <DataTemplate x:Key="Letter">
+      <DockPanel Width="336" Margin="0,0,16,16">
+        <TextBlock Style="{StaticResource Big}" FontSize="32" Text="{Binding spelling}" Width="58" Margin="0,-9,0,0"/>
+        <StackPanel>
+          <TextBlock Text="{Binding say}" TextWrapping="Wrap"/>
+          <TextBlock Style="{StaticResource Soft}"><Run Text="{Binding example, Mode=OneWay}" FontFamily="{StaticResource NameFont}" FontWeight="ExtraBold" Foreground="{StaticResource Navy}"/><Run Text=". "/><Run Text="{Binding note, Mode=OneWay}"/></TextBlock>
+        </StackPanel>
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="Rule">
+      <Grid Margin="24,0,24,14">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="112"/><ColumnDefinition Width="3*" MaxWidth="640"/><ColumnDefinition Width="2*" MaxWidth="420"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Style="{StaticResource Soft}" FontSize="17" Text="{Binding Label}"/>
+        <StackPanel Grid.Column="1" Margin="0,0,28,0">
+          <TextBlock Text="{Binding rule}" TextWrapping="Wrap"/>
+          <TextBlock Style="{StaticResource Soft}" Text="{Binding why}" Margin="0,1,0,0"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock x:Name="like" TextWrapping="Wrap"><Run Text="Like " Foreground="#40527F"/><Run Text="{Binding Like, Mode=OneWay}"/></TextBlock>
+          <TextBlock x:Name="not" TextWrapping="Wrap"><Run Text="Not " Foreground="#40527F"/><Run Text="{Binding Not, Mode=OneWay}" TextDecorations="Strikethrough"/></TextBlock>
+        </StackPanel>
+      </Grid>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Like}" Value=""><Setter TargetName="like" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        <DataTrigger Binding="{Binding Not}" Value=""><Setter TargetName="not" Property="Visibility" Value="Collapsed"/></DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- The open part has the color of the page, so the two join. -->
+    <Style x:Key="Chapter" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="{Binding Glaze.Ink}"/>
+      <Setter Property="FontFamily" Value="{StaticResource NameFont}"/>
+      <Setter Property="FontWeight" Value="ExtraBold"/>
+      <Setter Property="FontSize" Value="21"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Text}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="b" Background="{Binding Glaze.Ground}">
+              <TextBlock x:Name="t" Text="{Binding Text}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,3"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="TextDecorations" Value="Underline"/></Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{StaticResource Paper}"/>
+                <Setter TargetName="t" Property="TextDecorations" Value="{x:Null}"/>
+                <Setter Property="Foreground" Value="{StaticResource Navy}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
 
   <DockPanel>
@@ -423,12 +526,14 @@
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Ceremony">Ceremony</ListBoxItem>
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Saved" Margin="20,0,0,0">Saved</ListBoxItem>
           <ListBoxItem Style="{StaticResource NavItem}" Tag="Look up">Look up</ListBoxItem>
+          <ListBoxItem Style="{StaticResource NavItem}" Tag="Rules">Rules</ListBoxItem>
         </ListBox>
       </Viewbox>
     </DockPanel>
 
     <DockPanel DockPanel.Dock="Bottom" MinHeight="98">
       <Button x:Name="generate" DockPanel.Dock="Right" Style="{StaticResource Primary}" IsDefault="True">Generate</Button>
+      <Button x:Name="next" DockPanel.Dock="Right" Style="{StaticResource Primary}" IsDefault="True">Next</Button>
       <Button x:Name="copyAll" DockPanel.Dock="Right" Style="{StaticResource Primary}" Width="190">Copy all</Button>
       <Button x:Name="export" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="96" Margin="2,0,0,0">Export</Button>
       <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Width="48" Margin="2,0,0,0" Command="NavigationCommands.BrowseForward"
@@ -450,6 +555,11 @@
           <ComboBox x:Name="tradition" FontSize="19" Margin="0,0,6,4" AutomationProperties.Name="Tradition"/>
           <ComboBox x:Name="form" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Full name"/>
           <TextBlock x:Name="noun" Style="{StaticResource Word}"/>
+          <StackPanel x:Name="craftField" Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Word}">Show the parts for</TextBlock>
+            <ComboBox x:Name="craft" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="What to name"/>
+            <TextBlock Style="{StaticResource Word}">.</TextBlock>
+          </StackPanel>
           <StackPanel x:Name="scopeField" Orientation="Horizontal">
             <ComboBox x:Name="scope" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Surroundings"/>
             <TextBlock Style="{StaticResource Word}">,</TextBlock>
@@ -513,6 +623,7 @@
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
               <DataTrigger Binding="{Binding HasItems, ElementName=list}" Value="False"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+              <DataTrigger Binding="{Binding IsVisible, ElementName=rulesPage}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
             </Style.Triggers>
           </Style>
         </TextBlock.Style>
@@ -528,6 +639,141 @@
           </ControlTemplate>
         </ListBox.Template>
       </ListBox>
+      <!-- The rules cover the bands. A part of the page is on screen at a time. -->
+      <DockPanel x:Name="rulesPage" Background="{StaticResource Paper}" TextElement.Foreground="{StaticResource Navy}">
+        <ListBox x:Name="chapters" DockPanel.Dock="Top" Height="50" Background="{StaticResource Navy}" BorderThickness="0" Padding="0"
+                 ItemContainerStyle="{StaticResource Chapter}" AutomationProperties.Name="Parts of the rules">
+          <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></ListBox.Template>
+          <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+        </ListBox>
+        <ScrollViewer x:Name="reader" VerticalScrollBarVisibility="Auto" Focusable="True" IsTabStop="True" FocusVisualStyle="{StaticResource Focus}"
+                      AutomationProperties.Name="Rules">
+          <Grid>
+            <StackPanel x:Name="makePage">
+              <TextBlock Style="{StaticResource Title}" Text="{Binding intro.title}" Margin="24,20,24,0"/>
+              <TextBlock Style="{StaticResource Lead}" Text="{Binding intro.text}" Margin="24,4,24,20"/>
+              <ItemsControl ItemsSource="{Binding steps}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Height="92" Background="{Binding Glaze.Ground}" TextElement.Foreground="{Binding Glaze.Ink}">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="296"/><ColumnDefinition/><ColumnDefinition Width="184"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding invented}" Style="{StaticResource Big}" FontSize="46" VerticalAlignment="Center" Margin="24,0,0,6"/>
+                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,2">
+                        <TextBlock Text="{Binding title}" Style="{StaticResource Big}" FontSize="20"/>
+                        <TextBlock Text="{Binding text}" FontSize="16" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <o:Tiles Grid.Column="2" Word="{Binding invented}" Glaze="{Binding Glaze}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel x:Name="partsPage">
+              <TextBlock Style="{StaticResource Title}" Text="{Binding kind}" Margin="24,20,24,0"/>
+              <TextBlock Style="{StaticResource Lead}" Text="{Binding summary}" Margin="24,4,24,14"/>
+              <Grid Margin="24,0,24,20">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Soft}" FontSize="17">Write</TextBlock>
+                <TextBlock Grid.Column="1" TextWrapping="Wrap"><Run Text="{Binding pattern, Mode=OneWay}"/><Run Text=", as in "/><Run Text="{Binding pattern_example, Mode=OneWay}" FontWeight="ExtraBold" FontFamily="{StaticResource NameFont}"/></TextBlock>
+                <TextBlock Grid.Row="1" Style="{StaticResource Soft}" FontSize="17" Margin="0,4,0,0">Beats</TextBlock>
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding beats}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+              </Grid>
+              <Grid Height="92" Background="{Binding Glaze.Ground}" TextElement.Foreground="{Binding Glaze.Ink}">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="276"/></Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="24,0,0,6">
+                  <TextBlock Style="{StaticResource Big}" FontSize="24" VerticalAlignment="Center" Margin="0,6,22,0"><Run Text="{Binding invented.opening, Mode=OneWay}"/><Run Text=" + "/><Run Text="{Binding invented.ending, Mode=OneWay}"/></TextBlock>
+                  <TextBlock Style="{StaticResource Big}" FontSize="46" Text="{Binding invented.name}" VerticalAlignment="Center"/>
+                  <TextBlock FontSize="18" Text="{Binding invented.spoken}" VerticalAlignment="Center" Margin="22,10,0,0"/>
+                </StackPanel>
+                <o:Tiles Grid.Column="1" Word="{Binding invented.name}" Glaze="{Binding Glaze}"/>
+              </Grid>
+              <TextBlock Style="{StaticResource Heading}" Text="Openings"/>
+              <TextBlock Margin="24,0,24,10" TextWrapping="Wrap" Text="These work well. You can also make up your own."/>
+              <ItemsControl ItemsSource="{Binding openings}" ItemTemplate="{StaticResource Part}" ItemsPanel="{StaticResource Wrap}" Margin="24,0,8,0" Focusable="False"/>
+              <TextBlock Style="{StaticResource Heading}" Text="Endings"/>
+              <ItemsControl ItemsSource="{Binding Uses}" Margin="24,0,8,0" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel>
+                      <TextBlock Style="{StaticResource Soft}" FontSize="17" Text="{Binding Title}" Width="112" Margin="0,5,0,0"/>
+                      <ItemsControl ItemsSource="{Binding Endings}" ItemTemplate="{StaticResource Ending}" ItemsPanel="{StaticResource Wrap}" Focusable="False"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="olderHeading" Style="{StaticResource Heading}" Text="Older names"
+                         Visibility="{Binding Visibility, ElementName=older}"/>
+              <TextBlock x:Name="older" Text="{Binding Older}" TextWrapping="Wrap" Margin="24,0,24,0" MaxWidth="820" HorizontalAlignment="Left">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Style.Triggers><DataTrigger Binding="{Binding Older}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+              <TextBlock Style="{StaticResource Heading}" Text="Watch for"/>
+              <ItemsControl ItemsSource="{Binding avoid}" Margin="24,0,24,28" Focusable="False">
+                <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4"/></DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel x:Name="spellPage">
+              <TextBlock Style="{StaticResource Title}" Text="Spell it" Margin="24,20,24,0"/>
+              <TextBlock Style="{StaticResource Lead}" Margin="24,4,24,0"
+                         Text="“Always” keeps a name sounding like Othéla. “Usually” is a habit you can break for a good reason."/>
+              <ItemsControl ItemsSource="{Binding Groups}" Margin="0,0,0,24" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel>
+                      <TextBlock Style="{StaticResource Heading}" Text="{Binding Title}"/>
+                      <ItemsControl ItemsSource="{Binding Rules}" ItemTemplate="{StaticResource Rule}" Focusable="False"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel x:Name="sayPage">
+              <TextBlock Style="{StaticResource Title}" Text="Say it" Margin="24,20,24,0"/>
+              <TextBlock Style="{StaticResource Lead}" Text="{Binding stress.rule}" Margin="24,4,24,16"/>
+              <ItemsControl ItemsSource="{Binding stress.examples}" ItemsPanel="{StaticResource Wrap}" Margin="24,0,0,0" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Width="200" Margin="0,0,12,14">
+                      <TextBlock Style="{StaticResource Big}" FontSize="28" Text="{Binding name}"/>
+                      <TextBlock Text="{Binding spoken}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Style="{StaticResource Heading}" Text="Vowels"/>
+              <ItemsControl ItemsSource="{Binding Vowels}" ItemTemplate="{StaticResource Letter}" ItemsPanel="{StaticResource Wrap}" Margin="24,0,0,0" Focusable="False"/>
+              <TextBlock Style="{StaticResource Heading}" Text="Vowels side by side"/>
+              <ItemsControl ItemsSource="{Binding Pairs}" ItemTemplate="{StaticResource Letter}" ItemsPanel="{StaticResource Wrap}" Margin="24,0,0,0" Focusable="False"/>
+              <TextBlock Style="{StaticResource Heading}" Text="Consonants"/>
+              <ItemsControl ItemsSource="{Binding Consonants}" ItemTemplate="{StaticResource Letter}" ItemsPanel="{StaticResource Wrap}" Margin="24,0,0,14" Focusable="False"/>
+            </StackPanel>
+
+            <StackPanel x:Name="checkPage">
+              <TextBlock Style="{StaticResource Title}" Text="Check it" Margin="24,20,24,12"/>
+              <ItemsControl ItemsSource="{Binding Checks}" Margin="24,0,24,8" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,10">
+                      <TextBlock Style="{StaticResource Big}" FontSize="26" Text="{Binding Number}" Width="48"/>
+                      <TextBlock FontSize="19" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Style="{StaticResource Lead}" Text="{Binding closing}" Margin="24,8,24,28"/>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </DockPanel>
     </Grid>
   </DockPanel>
 </Window>

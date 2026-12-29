@@ -4,12 +4,87 @@ using System.IO;
 using System.Linq;
 using System.Resources;
 using System.Text;
+using System.Text.RegularExpressions;
 
 static class Check
 {
     static void That(bool ok, string what)
     {
         if (!ok) { Console.Error.WriteLine("FAILED: " + what); Environment.Exit(1); }
+    }
+
+    static int Beats(string s) { return Regex.Matches(s.ToLowerInvariant(), "ai|au|ay|ey|[aeéiouy]").Count; }
+
+    // The "always" rules of the guide. Returns what a name breaks, or nothing.
+    static string Breaks(string name)
+    {
+        var s = name.ToLowerInvariant();
+        if (!Regex.IsMatch(name, "^[A-ZÉ][a-zé]+$") || Regex.IsMatch(s, "[jkqwxz]")) return "letters";
+        if (Regex.IsMatch(s, "(?<!^|t)h|(?<![ae])y|gr")) return "h, y or gr";
+        if (Regex.Matches(s, "[aeéiouy]{2,}").Cast<Match>().Any(m => !Regex.IsMatch(m.Value, "^(ai|ia|ie|au|ae|ua|ea|éa|ey|ay|io)$"))) return "vowel pair";
+        if (s[0] == 'é' || s.Count(c => c == 'é') > 1) return "accent";
+        if (s.Length < 4 || s.Length > 11 || Beats(s) < 2 || Beats(s) > 5) return "length";
+        if (Regex.Matches(s, "[^aeéiouy]{3,}").Cast<Match>().Any(m => !Regex.IsMatch(m.Value, "^(str|ldr|ndr|scr|lth|mbr|lcr)$"))) return "cluster";
+        if (Regex.IsMatch(s, @"([^rs])\1")) return "double letter";
+        if (!Regex.IsMatch(s, "^(br|dr|tr|th|[^aeéiouy])?[aeéiouy]")) return "start";
+        if (!Regex.IsMatch(s, "[aeéiouy](d|l|n|r|s|v|nd|st|th)?$")) return "end";
+        return "";
+    }
+
+    static bool OneLetterApart(string a, string b)
+    {
+        if (a.Length > b.Length) { var c = a; a = b; b = c; }
+        if (b.Length - a.Length > 1) return false;
+        var i = 0;
+        while (i < a.Length && a[i] == b[i]) i++;
+        return a.Substring(a.Length == b.Length ? Math.Min(i + 1, a.Length) : i) == b.Substring(Math.Min(i + 1, b.Length));
+    }
+
+    // Every example in the rules is a name that can be drawn, and every claim fits the catalog.
+    static void Rules(Names names)
+    {
+        var guide = Guide.Load();
+        var drawn = names.Rows.Where(r => r.access != "lookup").ToList();
+        // Two landmarks have English names.
+        foreach (var r in drawn.Where(r => !r.name.Contains(" "))) That(Breaks(r.name) == "", r.name + " breaks a rule: " + Breaks(r.name));
+
+        var known = new System.Collections.Generic.HashSet<string>(drawn.Select(r => r.name));
+        foreach (var name in guide.letters.Select(l => l.example).Concat(guide.stress.examples.Select(e => e.name))
+            .Concat(guide.rules.SelectMany(r => r.right)).Concat(guide.older_style.examples))
+            That(known.Contains(name), "the rules use " + name + ", which cannot be drawn");
+        That(guide.letters.All(l => l.example.ToLowerInvariant().Contains(l.spelling)), "each letter is in its example");
+        That(guide.rules.Where(r => r.strength == "always").SelectMany(r => r.wrong).All(w => Breaks(w) != ""), "each wrong example breaks a rule");
+        That(guide.Groups.Sum(g => g.Rules.Count) == guide.rules.Count
+            && guide.Vowels.Count + guide.Pairs.Count + guide.Consonants.Count == guide.letters.Count, "the page shows every rule and letter");
+
+        var plain = names.Rows.SelectMany(r => new[] { Names.Plain(r.name), Names.Plain(r.label) }).Distinct().ToList();
+        foreach (var name in guide.steps.Select(s => s.invented).Concat(guide.kinds.Select(k => k.invented.name)).Distinct())
+        {
+            That(Breaks(name) == "", name + " breaks a rule: " + Breaks(name));
+            That(!plain.Any(p => OneLetterApart(p, Names.Plain(name))), name + " is too close to a recorded name");
+        }
+
+        var pools = new System.Collections.Generic.Dictionary<string, string> { { "Person", "personal" }, { "Household", "shared" }, { "Avel", "shared" },
+            { "Settlement", "settlement" }, { "Landscape", "geography" }, { "Institution", "institution" }, { "Ceremony", "ceremonial" } };
+        That(guide.kinds.Select(k => k.kind).SequenceEqual(pools.Keys), "the rules cover every kind of name");
+        foreach (var k in guide.kinds)
+        {
+            var rows = drawn.Where(r => r.pool == pools[k.kind] && !r.name.Contains(" ")).ToList();
+            // Only given names and the shared bank record where a name divides.
+            var divided = pools[k.kind] == "personal" || pools[k.kind] == "shared";
+            That(k.invented.opening + k.invented.ending == k.invented.name, k.invented.name + " is not its parts");
+            foreach (var o in k.openings)
+                That(o.example.StartsWith(o.text, StringComparison.Ordinal) && rows.Any(r => r.name == o.example), k.kind + " opening " + o.text);
+            foreach (var e in k.endings)
+            {
+                var row = rows.SingleOrDefault(r => r.name == e.example);
+                Func<Row, bool> has = r => divided ? r.ending == e.text : r.name.EndsWith(e.text, StringComparison.Ordinal);
+                That(row != null && has(row), k.kind + " ending -" + e.text + " and " + e.example);
+                var share = rows.Count(has) / (double)rows.Count;
+                That(e.use == (share >= 0.05 ? "common" : share >= 0.03 ? "sometimes" : "rare"), k.kind + " ending -" + e.text + " is not " + e.use);
+                That(string.IsNullOrEmpty(e.leaning) || e.leaning == "mixed" || e.leaning == row.association, e.example + " is not " + e.leaning);
+            }
+        }
     }
 
     // Arguments: the resource file to write and the folder of typefaces to put in it.
@@ -123,6 +198,10 @@ static class Check
         That(SavedNames.AsCsv(back).Contains("\"Lis\u00e9\",\"Person\",\"Chapter 3\",\"says \"\"no\"\"\"\r\n"), "export as CSV");
         That(new SavedNames(file).Remove(new SavedName { Role = "Person", Text = "zzz" }, out at) == null, "removing an unknown name");
         Directory.Delete(Path.GetDirectoryName(file), true);
+
+        That(OneLetterApart("orsen", "torsen") && OneLetterApart("tovi", "tovo") && OneLetterApart("sel", "sela")
+            && !OneLetterApart("orsen", "torsel"), "names one letter apart");
+        Rules(names);
 
         var tiles = names.Rows.Select(r => r.name).Distinct().Select(n => string.Join(" ", Tile.Parts(n))).ToList();
         That(tiles.Distinct().Count() > tiles.Count * 0.75, "most names have a tile of their own");

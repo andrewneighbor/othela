@@ -2,7 +2,7 @@
 
 # Othéla name generator
 
-A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 860 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
+A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 930 KB. It needs no installation and no internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
 ## Download
 
@@ -17,6 +17,7 @@ Each name is a band. Choose a band, or use the arrow keys, to open it. Point at 
 - **Person, Household, Avel, Settlement** name people, their families and the places they live.
 - **Landscape, Institution, Ceremony** come with a short description of each name.
 - **Look up** searches all records, including established places, reserved spellings and rejected names. Generate never draws those. Names that are not available look like bare clay.
+- **Rules** explains how to make a name of your own: openings, endings, spelling and sounds.
 - **Save** keeps a name on this computer, in `%APPDATA%\Othela\saved-names.txt`.
 
 The tiles beside a name are drawn from its letters, so a name always has the same pattern. An accented letter lights the center of the tile. The colors only depend on the place in the list.
@@ -38,6 +39,10 @@ Each saved name can have a group and a note, written in the sentence at the bott
 
 Version 2.0 and earlier cannot read a saved name that has a group or a note, and lose it when they save another name. Use one version.
 
+### Rules
+
+Rules has five parts: make a name, pick the parts, spell it, say it and check it. Next goes through them in order. "Pick the parts" opens on the kind of name you were looking at. A name you make this way is your own. It is not added to the database, and Generate never draws it.
+
 ## Changing the names
 
 Replace `data/catalog.json` with the new edition, then run `build.cmd`. The build uses the compiler included with Windows, checks the catalog first, and writes `dist/Othela.exe`.
@@ -46,7 +51,9 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 |---|---|
 | `data/` | `catalog.json` and `settings.json` from the Othéla Naming Package 1.0, with the catalog expanded to edition 1.1 |
 | `data/variety.json` | Look-alike names and endings to keep apart in a list |
+| `data/rules.json` | The text of the rules. The build stops if an example or a claim no longer fits the catalog |
 | `src/Names.cs` | Drawing rules, search and saved names |
+| `src/Rules.cs` | Arranges the rules for the window |
 | `src/Tile.cs` | The tiles, the lettering and the bands |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `assets/fonts/` | Bricolage Grotesque and Gabarito, under the SIL Open Font License |

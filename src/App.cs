@@ -21,7 +21,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.1.2.0")]
+[assembly: AssemblyVersion("2.2.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -36,6 +36,13 @@ class Option
     public string Count { get; private set; }
     public Option(string text, string value, string count = "") { Text = text; Value = value; Count = count; }
     public override string ToString() { return Text; }
+}
+
+// A part of the Rules tab. Its value is the name of the panel that holds it.
+class Chapter : Option
+{
+    public Glaze Glaze { get; private set; }
+    public Chapter(string text, string panel, int place) : base(text, panel) { Glaze = Glaze.At(place); }
 }
 
 // One band in the results. Properties, because WPF does not bind to fields.
@@ -117,6 +124,8 @@ class App
             Blurb = "Titles, epithets, artifacts, festivals, sacred sites and ceremonies." } },
         { "Saved", new Role { Blurb = "Kept on this computer." } },
         { "Look up", new Role { Blurb = "Search every record, including established places, reserved spellings and rejected names." } },
+        { "Rules", new Role { One = "How to make a name of your own.", Many = "How to make a name of your own.",
+            Blurb = "How to make a name of your own, with every sound, opening and ending." } },
         // Names that belong together, opened from a band. It has no tab.
         { "Links", new Role() },
     };
@@ -128,9 +137,11 @@ class App
     readonly Window window;
     readonly ListBox nav;
     readonly TextBlock noun, status, startsLabel, startsHint;
-    readonly ComboBox tradition, association, form, scope, kind, count, skip, shelf, group;
+    readonly ComboBox tradition, association, form, scope, kind, count, skip, shelf, group, craft;
+    readonly ListBox chapters;
+    readonly Guide guide = Guide.Load();
     // The choices that a step in the history remembers.
-    readonly ComboBox[] choices;
+    readonly Selector[] choices;
     readonly TextBox starts, newGroup, note;
     readonly Button generate;
     readonly Panel sentence;
@@ -182,7 +193,9 @@ class App
         generate = Find<Button>("generate");
         list = Find<ListBox>("list");
         before = Find<Image>("before");
-        choices = new[] { tradition, association, form, scope, kind, count, skip, shelf };
+        craft = Find<ComboBox>("craft");
+        chapters = Find<ListBox>("chapters");
+        choices = new Selector[] { tradition, association, form, scope, kind, count, skip, shelf, chapters, craft };
 
         Fill(tradition, new Option("everyday", ""), new Option("older or noble", "Older or noble"),
             new Option("sacred or courtly", "Sacred or courtly"));
@@ -193,6 +206,10 @@ class App
         Fill(count, new Option("1", "1"), new Option("5", "5"), new Option("10", "10"), new Option("20", "20"));
         count.SelectedIndex = 1;
         Fill(skip, new Option("skipping saved names", "skip"), new Option("including saved names", ""));
+        Fill(chapters, new Chapter("Make a name", "makePage", 1), new Chapter("Pick the parts", "partsPage", 2),
+            new Chapter("Spell it", "spellPage", 3), new Chapter("Say it", "sayPage", 4), new Chapter("Check it", "checkPage", 5));
+        Fill(craft, guide.kinds.Select(k => new Option(k.kind == "Avel" ? "an Avel" : A(k.kind.ToLowerInvariant()), k.kind)).ToArray());
+        Find<FrameworkElement>("rulesPage").DataContext = guide;
         FillForm();
         FillShelf();
 
@@ -213,6 +230,12 @@ class App
             if (!filling) Refresh(false, true, true);
         };
         generate.Click += delegate { Refresh(true); };
+        Find<Button>("next").Click += delegate
+        {
+            // The last part ends with a search for the new name.
+            if (chapters.SelectedIndex < chapters.Items.Count - 1) chapters.SelectedIndex++;
+            else ShowRole("Look up");
+        };
         Find<Button>("copyAll").Click += delegate
         {
             var all = Listed().Select(s => s.Text).ToList();
@@ -255,14 +278,14 @@ class App
         nav.SelectedIndex = 0;
     }
 
-    static void Fill(ComboBox box, params Option[] options)
+    static void Fill(Selector box, params Option[] options)
     {
         box.ItemsSource = options;
         box.SelectedIndex = 0;
     }
 
     // Chooses the option with this value, or the first if there is none.
-    static void Choose(ComboBox box, string value)
+    static void Choose(Selector box, string value)
     {
         box.SelectedItem = box.Items.Cast<Option>().FirstOrDefault(o => o.Value == value);
         if (box.SelectedItem == null) box.SelectedIndex = 0;
@@ -294,7 +317,7 @@ class App
 
     static string A(string noun) { return ("aeiou".IndexOf(noun[0]) < 0 ? "a " : "an ") + noun; }
 
-    static string Value(ComboBox box) { return box.SelectedItem == null ? "" : ((Option)box.SelectedItem).Value; }
+    static string Value(Selector box) { return box.SelectedItem == null ? "" : ((Option)box.SelectedItem).Value; }
 
     static string Number(int names) { return names == 1 ? "1 name" : names + " names"; }
 
@@ -317,11 +340,13 @@ class App
     // Prepares the sentence for a tab.
     void SetRole(string key)
     {
+        filling = true;
+        // The rules open on the kind of name that was on screen.
+        if (key == "Rules" && guide.kinds.Any(k => k.kind == roleKey)) Choose(craft, roleKey);
         roleKey = key;
         var role = Roles[key];
         var lookup = key == "Look up";
 
-        filling = true;
         nav.SelectedItem = nav.Items.Cast<ListBoxItem>().FirstOrDefault(i => (string)i.Tag == key);
         starts.Text = "";
         startsLabel.Text = lookup ? "Find" : "starting with";
@@ -344,12 +369,17 @@ class App
         var role = Roles[roleKey];
         bool draws = role.Pool != "", person = roleKey == "Person", settlement = roleKey == "Settlement", lookup = roleKey == "Look up";
         var shelves = roleKey == "Saved" && shelf.Items.Count > 2;
+        bool rules = roleKey == "Rules", parts = rules && Value(chapters) == "partsPage";
         noun.Text = roleKey == "Links" ? view.Title : Value(count) == "1" ? role.One : role.Many;
 
         Show("show", draws || shelves, window);
         Show("shelfField", shelves, window);
         Show("count", draws && !(settlement && Value(scope) == "place"), window);
-        Show("noun", noun.Text != "" && !settlement, window);
+        Show("noun", noun.Text != "" && !settlement && !parts, window);
+        Show("craftField", parts, window);
+        Show("next", rules, window);
+        Show("rulesPage", rules, window);
+        if (rules) ShowChapter();
         Show("tradition", person, window);
         Show("associationField", person, window);
         Show("form", person, window);
@@ -362,6 +392,14 @@ class App
         Show("copyAll", roleKey == "Saved" && list.HasItems, window);
         Show("export", roleKey == "Saved" && list.HasItems, window);
         ShowHeld();
+    }
+
+    void ShowChapter()
+    {
+        foreach (Option chapter in chapters.Items) Show(chapter.Value, chapter == chapters.SelectedItem, window);
+        Find<FrameworkElement>("partsPage").DataContext = guide.kinds.Single(k => k.kind == Value(craft));
+        Find<Button>("next").Content = chapters.SelectedIndex < chapters.Items.Count - 1 ? "Next" : "Look up";
+        Find<ScrollViewer>("reader").ScrollToTop();
     }
 
     // Draws or finds names for the sentence as it is now. Typing replaces the names of the letter
@@ -384,11 +422,17 @@ class App
         foreach (var key in next.Held.Keys.Where(k => k >= parts).ToList()) next.Held.Remove(key);
 
         Find(next);
-        Go(next, animate, typed && same && (view.Typed || roleKey == "Look up"));
+        Go(next, animate && roleKey != "Rules", typed && same && (view.Typed || roleKey == "Look up"));
     }
 
     void Find(View v)
     {
+        if (v.Role == "Rules")
+        {
+            v.Status = "Part " + (chapters.SelectedIndex + 1) + " of " + chapters.Items.Count + ".";
+            v.Items = new List<Item>();
+            return;
+        }
         v.Items = v.Role == "Saved" ? SavedItems(v) : v.Role == "Look up" ? FoundItems(v) : DrawnItems(v);
         AddGlaze(v.Items);
     }
