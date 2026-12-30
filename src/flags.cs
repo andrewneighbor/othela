@@ -141,7 +141,7 @@ static class Flags
         {
             Label(dc, "Supplied drawing", gap, 14);
             Label(dc, "New: composed from the letters", w + 2 * gap, 14);
-            Label(dc, "Now in the application (pole)", 2 * w + 3 * gap, 14);
+            Label(dc, "Now in the application (letters)", 2 * w + 3 * gap, 14);
             for (var i = 0; i < Drawn.Length; i++)
             {
                 var y = 60 + i * row;

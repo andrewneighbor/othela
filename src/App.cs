@@ -561,9 +561,10 @@ class App
     // Every layout comes once before one comes again.
     void NewLayout()
     {
-        comingLayouts.Remove(layout.SelectedIndex);
+        var name = names.Pattern(starts.Text);
+        comingLayouts.RemoveAll(i => i == layout.SelectedIndex || !Emblem.Flags[i].Can(name));
         if (comingLayouts.Count == 0)
-            comingLayouts.AddRange(Enumerable.Range(0, Emblem.Flags.Length).Where(i => i != layout.SelectedIndex && !Emblem.Flags[i].Trial).OrderBy(i => random.Next()));
+            comingLayouts.AddRange(Enumerable.Range(0, Emblem.Flags.Length).Where(i => i != layout.SelectedIndex && !Emblem.Flags[i].Trial && Emblem.Flags[i].Can(name)).OrderBy(i => random.Next()));
         layout.SelectedIndex = comingLayouts[0];
         comingLayouts.Remove(layout.SelectedIndex);
     }
@@ -604,11 +605,11 @@ class App
         if (typed == "") return "Type a name to see its pattern.";
         if (Tile.Letters(typed) == "") return "Type at least one letter from A to Z.";
         var name = names.Pattern(typed);
-        if (Layout.Trial && Value(shapes) == "Flag") return FlagStatus(name);
+        if ((Layout.Trial || Layout.Layout == "Letters") && Value(shapes) == "Flag") return FlagStatus(name);
         if (!string.Equals(name, typed, StringComparison.OrdinalIgnoreCase)) return "Drawn from the name " + name + ", as in the lists.";
-        var accented = names.Rows.FirstOrDefault(r => Names.Plain(r.name) == Names.Plain(typed));
-        if (accented != null && accented.name.ToLowerInvariant() != typed.ToLowerInvariant())
-            return "The recorded spelling is " + accented.name + ". The accent lights the center.";
+        var recorded = Recorded(typed);
+        if (recorded != null && recorded.ToLowerInvariant() != typed.ToLowerInvariant())
+            return "The recorded spelling is " + recorded + ". The accent lights the center.";
         return Roles["Patterns"].Blurb;
     }
 
@@ -617,14 +618,23 @@ class App
         if (Layout.Waits(name)) return "Composing the flag of " + name + "…";
         var fitted = Fitted.Route(name) != null;
         if (Layout.Layout == "Compare") return fitted ? "Three ways to make the flag of " + name + ". Below them is each letter alone." : "There are no fitted letters for " + name + " yet.";
-        if (Layout.Layout == "Letters") return fitted ? "Built from the letters of " + name + ", each one drawn for its position. This layout is on trial and has its own colors." : NoLetters(name);
-        if (!Heraldry.Can(name)) return "The composed layout has no drawing for one of these characters. This is the pole layout.";
+        if (Layout.Layout == "Letters") return fitted ? "Built from the letters of " + name + ", each one drawn for its position. This flag has its own colors." : NoFlag(name);
+        if (!Heraldry.Can(name)) return "The composed layout has no drawing for one of these characters.";
         var flag = Heraldry.Make(name);
-        return flag == null ? "The letters of " + name + " do not fit together. This is the pole layout."
+        return flag == null ? "The letters of " + name + " do not fit together."
             : flag.Pattern == null ? "The supplied drawing for " + name + ". This layout is on trial and has its own colors." : "Composed from the letters of " + name + ". This is the first trial, kept for comparison.";
     }
 
-    static string NoLetters(string name) { return name + " has no flag from letters yet. Only the names in the lists have one."; }
+    // The recorded name with the same letters, or nothing.
+    string Recorded(string typed) { return names.Rows.Where(r => Names.Plain(r.name) == Names.Plain(typed)).Select(r => r.name).FirstOrDefault(); }
+
+    string NoFlag(string name)
+    {
+        if (Layout.Layout != "Letters") return "There is no composed flag of " + name + ".";
+        var recorded = Recorded(name);
+        return recorded != null && Fitted.Route(recorded) != null ? "The recorded spelling is " + recorded + ". Type it that way to see its flag."
+            : name + " has no flag from letters yet. Choose another flag layout.";
+    }
 
     // Draws or finds names for the sentence as it is now. Typing replaces the names of the letter
     // before, so Back does not step through every letter.
@@ -1256,7 +1266,7 @@ class App
         var title = SavedNames.OneLine(string.Join(" ", starts.Text.Split(Path.GetInvalidFileNameChars())));
         var name = names.Pattern(starts.Text);
         var shape = Shapes[shapes.SelectedIndex];
-        if (!all && !shape.Can(name)) { Say(NoLetters(name)); return; }
+        if (!all && !shape.Can(name)) { Say(NoFlag(name)); return; }
         var dialog = all ? new SaveFileDialog { FileName = title + " patterns.zip", Filter = "ZIP file with every shape|*.zip" }
             : new SaveFileDialog { FileName = title + " " + shape.FileName + ".png", Filter = "PNG picture|*.png" };
         if (dialog.ShowDialog(window) != true) return;

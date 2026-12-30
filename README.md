@@ -49,9 +49,9 @@ The Atanari make their flags and family crests from the tiles of a name: the nam
 
 - **Tile:** one tile.
 - **Pattern:** the tile repeated. It has no seams, so you can repeat the picture too.
-- **Flag:** one of 19 layouts, such as stripes, a cross, a disc or a pennant. **New layout** picks another at random. Choose the underlined layout to pick one yourself.
-- **Flag, Letters (trial):** the flags of the Atanari in indigo, ivory, blue and gold, whichever color you choose on the right. They are built the way the six supplied drawings were made: every letter has its own outline, drawn for one position in one arrangement. Orsén, Atanar, Meridén, Tervain, Saldéra, Ninaran, Idror and Indén come out exactly as they were drawn. Every name of one word in the lists has its letters. Another name has no flag here, because someone has to look at each new flag first. New layout never picks a layout on trial.
-- **Flag, Composed (trial):** the first trial, only kept for comparison. Each letter is one stroke that is stretched until the strokes meet. A new name takes a few seconds. A name with a space, or with one of the letters j, k, q, w, x or z, has the pole layout instead.
+- **Flag:** one of 19 layouts. The first one, **letters**, is described below. The others are made of tiles, such as stripes, a cross, a disc or a pennant. **New layout** picks another at random. Choose the underlined layout to pick one yourself.
+- **Flag, letters:** the flags of the Atanari in indigo, ivory, blue and gold, whichever color you choose on the right. They are built the way the six supplied drawings were made: every letter has its own outline, drawn for one position in one arrangement. Orsén, Atanar, Meridén, Tervain, Saldéra, Ninaran, Idror and Indén come out exactly as they were drawn. Every name of one word in the lists has its letters. Another name has no flag here, because someone has to look at each new flag first. Choose another layout for it.
+- **Flag, Composed (trial):** the first trial, only kept for comparison. Each letter is one stroke that is stretched until the strokes meet. A new name takes a few seconds. A name with a space, or with one of the letters j, k, q, w, x or z, has none. New layout never picks a layout on trial.
 - **Flag, Compare (trial):** the supplied drawing, the composed flag and the flag from letters side by side, with each letter alone below them.
 - **Crest:** a shield, for a family.
 - **Banner:** hangs from the top.

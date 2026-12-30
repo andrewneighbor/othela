@@ -41,23 +41,26 @@ public class Emblem
     // Whether a layout on trial still has to compose something for this name, which takes some seconds.
     public bool Waits(string name)
     {
-        return Trial && Layout != "Letters" && !Heraldry.Ready(name, Layout == "Compare");
+        return Trial && !Heraldry.Ready(name, Layout == "Compare");
     }
 
-    // Whether there is a picture of this name. A flag from letters needs a drawing for every letter in its position, and
-    // nothing else is shown in its place.
-    public bool Can(string name) { return Layout != "Letters" || Fitted.Route(name) != null; }
+    // Whether there is a picture of this name. A flag from letters needs a drawing for every letter in its position. The
+    // composed one needs letters that fit together. Nothing else is shown in their place.
+    public bool Can(string name)
+    {
+        return Layout == "Letters" ? Fitted.Route(name) != null : Layout != "Composed" || !Heraldry.Ready(name) || Heraldry.Make(name) != null;
+    }
 
     public void Compose(string name, CancellationToken stop) { Heraldry.Make(name, stop, Layout == "Compare"); }
 
     // The pole is on the left. A plain part has the figure color, so it differs from the ground of the tiles.
     public static readonly Emblem[] Flags =
     {
-        Flag("Pole", (dc, name, glaze, c) =>
+        // Built from letters that were drawn for their positions. Has its own colors. A name without them has no flag here.
+        Flag("Letters", (dc, name, glaze, c) =>
         {
-            Tile.Draw(dc, name, glaze, new Point(), 4, 3, 6);
-            Tile.Draw(dc, name, glaze, new Point(12, 0), 24, 1, 1);
-            Fill(dc, c[1], 11.6, 0, 0.8, 24);
+            var flag = Fitted.Make(name);
+            if (flag != null) Draw(dc, flag, 0, 0, 36);
         }),
         Flag("Center", (dc, name, glaze, c) =>
         {
@@ -164,20 +167,14 @@ public class Emblem
             Tile.Draw(dc, name, glaze, new Point(-12, 0), 24, 1, 1);
             Fill(dc, c[1], 11.6, 0, 0.8, 24);
         })),
-        // The first trial, kept for comparison. Has its own colors. A name that it cannot draw has the first layout.
+        // The first trial, kept for comparison. Has its own colors.
         Flag("Composed", (dc, name, glaze, c) =>
         {
             var flag = Heraldry.Make(name);
-            if (flag == null) { Flags[0].draw(dc, name, glaze, c); return; }
+            if (flag == null) return;
             dc.PushTransform(new ScaleTransform(36 / Heraldry.Width, 24 / Heraldry.Height));
             flag.Draw(dc);
             dc.Pop();
-        }, true),
-        // Built from letters that were drawn for their positions. A name without them has no flag here.
-        Flag("Letters", (dc, name, glaze, c) =>
-        {
-            var flag = Fitted.Make(name);
-            if (flag != null) Draw(dc, flag, 0, 0, 36);
         }, true),
         new Emblem("Flag", 112, 42, Compare, "Compare") { Trial = true },
     };

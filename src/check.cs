@@ -192,7 +192,7 @@ static class Check
         That(flags.All(f => f.Marks.Select(m => m.At).SequenceEqual(Enumerable.Range(1, f.Name.Length))), "a flag has every letter in order");
         That(flags.All(f => Flags.Loose(f, 240) == 0 && Flags.Faintest(f) > 0.005), "every line is joined and every letter shows, also on a small flag");
         That(flags.All(f => !f.Joints().Any()), "no composed flag has a joint like a swastika");
-        That(Emblem.Flags.Count(f => f.Trial) == 3 && !Emblem.Flags[0].Trial, "no layout on trial is the first one");
+        That(Emblem.Flags.Count(f => f.Trial) == 2 && Emblem.Flags[0].Layout == "Letters", "the flag from letters is the first one");
     }
 
     // The flags that are built from letters.
@@ -213,7 +213,7 @@ static class Check
         That(new[] { "Iddon", "Inror", "Urdor", "Ordar" }.All(n => Fitted.Route(n) == null), "nobody has looked at names that are not in the lists, so they cannot be built");
         That(names.Rows.Where(r => r.name.All(char.IsLetter) && r.access != "lookup").All(r => Fitted.Route(r.name) != null), "every name of one word has all its letters");
         var letters = Emblem.Flags.First(f => f.Layout == "Letters");
-        That(letters.Can("Idror") && !letters.Can("Zed") && !letters.Waits("Zed") && Emblem.Flags.Where(f => f.Trial).All(f => f.Png("Idror", Glaze.At(0)).Length > 1000), "every layout on trial draws a flag");
+        That(letters.Can("Idror") && !letters.Can("Zed") && !letters.Waits("Zed") && Emblem.Flags.Where(f => f.Trial || f == letters).All(f => f.Png("Idror", Glaze.At(0)).Length > 1000), "the layouts with letters draw a flag");
     }
 
     // Arguments: the resource file to write and the folder of typefaces to put in it.
@@ -343,14 +343,14 @@ static class Check
         That(Emblem.All.Select(e => e.Name).Distinct().Count() == Emblem.All.Length, "each shape has its own name");
         That(Emblem.All.Count(e => e.Name == "Flag") == 1 && Emblem.Flags.Select(f => f.FileName).Distinct().Count() == Emblem.Flags.Length, "each flag layout has its own name");
         foreach (var emblem in Emblem.All.Concat(Emblem.Flags))
-            foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" }.Where(emblem.Can))
+            foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" }.Where(n => { emblem.Compose(n, default(System.Threading.CancellationToken)); return emblem.Can(n); }))
             {
                 var picture = emblem.Picture(name, Glaze.At(0), 4);
                 var middle = new byte[4];
                 picture.CopyPixels(new System.Windows.Int32Rect(picture.PixelWidth / 2, picture.PixelHeight / 2, 1, 1), middle, 4, 0);
                 That(middle[3] == 255, "the " + emblem.FileName + " of " + name + " is drawn");
             }
-        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(Emblem.Zip(Emblem.All, "X", "S\u00e9vor", Glaze.At(1)))))
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(Emblem.Zip(Emblem.All, "X", "S\u00e9va", Glaze.At(1)))))
             That(zip.Entries.Count == Emblem.All.Length && zip.Entries.All(e => e.Length > 1000), "every shape is in the ZIP file");
         Heraldries(names);
         FittedLetters(names);
