@@ -576,7 +576,7 @@ class App
         var all = Shapes;
         if (Layout.Waits(name)) ComposeFlag(name);
         for (var i = 0; i < all.Count; i++)
-            ((Sample)shapes.Items[i]).Picture = all[i].Waits(name) ? null : all[i].Picture(name, PatternGlaze, all[i].Fit(260, 260));
+            ((Sample)shapes.Items[i]).Picture = all[i].Waits(name) || !all[i].Can(name) ? null : all[i].Picture(name, PatternGlaze, all[i].Fit(260, 260));
         for (var i = 0; i < colors.Items.Count; i++)
             ((Sample)colors.Items[i]).Picture = Emblem.All[0].Picture(name, Glaze.At(i), 10);
         ShowEmblem();
@@ -589,7 +589,7 @@ class App
         var scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
         var shape = Shapes[shapes.SelectedIndex];
         var name = names.Pattern(starts.Text);
-        if (shape.Waits(name)) { emblem.Source = null; return; }
+        if (shape.Waits(name) || !shape.Can(name)) { emblem.Source = null; return; }
         var picture = shape.Picture(name, PatternGlaze, shape.Fit(easel.ActualWidth * scale, easel.ActualHeight * scale));
         emblem.Source = picture;
         emblem.Width = picture.PixelWidth / scale;
@@ -617,13 +617,14 @@ class App
         if (Layout.Waits(name)) return "Composing the flag of " + name + "…";
         var fitted = Fitted.Route(name) != null;
         if (Layout.Layout == "Compare") return fitted ? "Three ways to make the flag of " + name + ". Below them is each letter alone." : "There are no fitted letters for " + name + " yet.";
-        if (Layout.Layout == "Letters" && fitted) return "Built from the letters of " + name + ", each one drawn for its position. This layout is on trial and has its own colors.";
-        var instead = Layout.Layout == "Letters" ? "There are no fitted letters for " + name + " yet. " : "";
-        if (!Heraldry.Can(name)) return instead + "The Atanari layout has no drawing for one of these characters. This is the pole layout.";
+        if (Layout.Layout == "Letters") return fitted ? "Built from the letters of " + name + ", each one drawn for its position. This layout is on trial and has its own colors." : NoLetters(name);
+        if (!Heraldry.Can(name)) return "The composed layout has no drawing for one of these characters. This is the pole layout.";
         var flag = Heraldry.Make(name);
-        return instead + (flag == null ? "The letters of " + name + " do not fit together. This is the pole layout."
-            : flag.Pattern == null ? "The supplied drawing for " + name + ". This layout is on trial and has its own colors." : "Composed from the letters of " + name + ". This layout is on trial and has its own colors.");
+        return flag == null ? "The letters of " + name + " do not fit together. This is the pole layout."
+            : flag.Pattern == null ? "The supplied drawing for " + name + ". This layout is on trial and has its own colors." : "Composed from the letters of " + name + ". This is the first trial, kept for comparison.";
     }
+
+    static string NoLetters(string name) { return name + " has no flag from letters yet. Only the names in the lists have one."; }
 
     // Draws or finds names for the sentence as it is now. Typing replaces the names of the letter
     // before, so Back does not step through every letter.
@@ -1255,12 +1256,13 @@ class App
         var title = SavedNames.OneLine(string.Join(" ", starts.Text.Split(Path.GetInvalidFileNameChars())));
         var name = names.Pattern(starts.Text);
         var shape = Shapes[shapes.SelectedIndex];
+        if (!all && !shape.Can(name)) { Say(NoLetters(name)); return; }
         var dialog = all ? new SaveFileDialog { FileName = title + " patterns.zip", Filter = "ZIP file with every shape|*.zip" }
             : new SaveFileDialog { FileName = title + " " + shape.FileName + ".png", Filter = "PNG picture|*.png" };
         if (dialog.ShowDialog(window) != true) return;
         Try("Could not save the " + (all ? "pictures. " : "picture. "), delegate
         {
-            File.WriteAllBytes(dialog.FileName, all ? Emblem.Zip(Shapes, title, name, PatternGlaze) : shape.Png(name, PatternGlaze));
+            File.WriteAllBytes(dialog.FileName, all ? Emblem.Zip(Shapes.Where(s => s.Can(name)), title, name, PatternGlaze) : shape.Png(name, PatternGlaze));
             Say("Saved " + Path.GetFileName(dialog.FileName) + ".");
         });
     }

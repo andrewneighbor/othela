@@ -41,8 +41,12 @@ public class Emblem
     // Whether a layout on trial still has to compose something for this name, which takes some seconds.
     public bool Waits(string name)
     {
-        return Trial && !(Layout == "Letters" && Fitted.Route(name) != null) && !Heraldry.Ready(name, Layout == "Compare");
+        return Trial && Layout != "Letters" && !Heraldry.Ready(name, Layout == "Compare");
     }
+
+    // Whether there is a picture of this name. A flag from letters needs a drawing for every letter in its position, and
+    // nothing else is shown in its place.
+    public bool Can(string name) { return Layout != "Letters" || Fitted.Route(name) != null; }
 
     public void Compose(string name, CancellationToken stop) { Heraldry.Make(name, stop, Layout == "Compare"); }
 
@@ -160,8 +164,8 @@ public class Emblem
             Tile.Draw(dc, name, glaze, new Point(-12, 0), 24, 1, 1);
             Fill(dc, c[1], 11.6, 0, 0.8, 24);
         })),
-        // Has its own colors. A name that it cannot draw has the first layout.
-        Flag("Atanari", (dc, name, glaze, c) =>
+        // The first trial, kept for comparison. Has its own colors. A name that it cannot draw has the first layout.
+        Flag("Composed", (dc, name, glaze, c) =>
         {
             var flag = Heraldry.Make(name);
             if (flag == null) { Flags[0].draw(dc, name, glaze, c); return; }
@@ -169,12 +173,11 @@ public class Emblem
             flag.Draw(dc);
             dc.Pop();
         }, true),
-        // Built from letters that were drawn for their positions. A name without them has the layout above.
+        // Built from letters that were drawn for their positions. A name without them has no flag here.
         Flag("Letters", (dc, name, glaze, c) =>
         {
             var flag = Fitted.Make(name);
-            if (flag == null) { Flags.First(f => f.Layout == "Atanari").draw(dc, name, glaze, c); return; }
-            Draw(dc, flag, 0, 0, 36);
+            if (flag != null) Draw(dc, flag, 0, 0, 36);
         }, true),
         new Emblem("Flag", 112, 42, Compare, "Compare") { Trial = true },
     };

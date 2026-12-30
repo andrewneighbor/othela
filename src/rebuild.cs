@@ -162,21 +162,6 @@ static class Rebuild
         return Enumerable.Range(1, name.Length).Select(i => Changed(whole, Fitted.Make(name, p => p != i), width)).ToArray();
     }
 
-    // Every row of letters that an arrangement can hold, with É only where E has no accent of its own.
-    static IEnumerable<string> Combinations(string[] letters)
-    {
-        return letters.Aggregate((IEnumerable<string>)new[] { "" }, (words, slot) => words.SelectMany(w => slot.Select(l => w + l)));
-    }
-
-    // The letters that came with the supplied package. The other ones were drawn afterwards in the same way.
-    static readonly Dictionary<string, string[]> Given = new Dictionary<string, string[]>
-    {
-        { "hooks", new[] { "O", "R", "S", "EÉ", "N" } }, { "pairs", new[] { "I", "DN", "RD", "OÉ", "RN" } }, { "steps", new[] { "M", "E", "R", "I", "D", "EÉ", "NL" } }, { "petals", new[] { "S", "A", "L", "D", "EÉ", "R", "A" } },
-        { "arcs", new[] { "T", "E", "R", "V", "A", "I", "N" } }, { "branches", new[] { "N", "I", "N", "A", "R", "A", "N" } },
-        // The six positions of Atanar are an arrangement of its own. These use three of its letters again.
-        { "rays", new[] { "A", "", "", "", "A", "R" } },
-    };
-
     static void Must(bool what, string why) { if (!what) throw new Exception("Failed: " + why); }
 
     static void Text(DrawingContext dc, string text, double x, double y, double size = 26)
@@ -249,33 +234,27 @@ static class Rebuild
             Must(sizes.All(s => s.n == 0), name + " is the same as its drawing");
         }
 
+        // In the rays the third and fifth letters lie inside the first one, as in the drawing of Atanar, and the rays do not all touch.
         var all = new Names(new Random(1)).Rows.Select(r => r.name).Distinct().ToList();
         var fitted = all.Where(n => Fitted.Route(n) != null).OrderBy(n => Fitted.Route(n)).ThenBy(n => n, StringComparer.Ordinal).ToList();
-        log.AddRange(new[] { "", "Names in the catalog: " + all.Count + ", built from letters: " + fitted.Count + ". Atanar is built too, but is not in the catalog.", "", "Name\tarrangement\tletters drawn after the package\tloose at 1440, 720, 360 and 240\tpixels of each position at 720" });
-        foreach (var name in fitted.Concat(new[] { "Atanar" }))
+        log.AddRange(new[] { "", "Names in the catalog: " + all.Count + ", built from letters: " + fitted.Count + ". Atanar is built too, but is not in the catalog.", "No letters yet: " + string.Join(", ", all.Except(fitted)), "", "Name\tarrangement\tmost loose at 1440, 720, 360 and 240\tpixels of each position at 360\tjoints like a swastika" });
+        var bad = new List<string>();
+        foreach (var name in fitted)
         {
             var route = Fitted.Route(name);
-            var after = route == "old rays" ? 0 : name.ToUpperInvariant().Where((c, i) => Given[route][i].IndexOf(c) < 0).Count();
             var flag = Fitted.Make(name);
-            // In the rays the third and fifth letters lie inside the first one, as in the drawing of Atanar.
-            var joined = route.EndsWith("rays") ? Fitted.Make(name, i => i != 3 && i != 5) : flag;
-            var shares = Shares(name, 720);
-            Must(shares.All(s => s > 0), "every letter of " + name + " shows");
-            log.Add(string.Join("\t", name, route, after, string.Join(" ", new[] { 1440, 720, 360, 240 }.Select(w => Loose(joined, w).ToString("0.0000"))), string.Join(" ", shares)));
-            File.WriteAllBytes(Path.Combine(folder, Names.Plain(name).ToLowerInvariant() + ".png"), Card.Encode(Picture(flag, 1440)));
+            var joined = route == "rays" ? Fitted.Make(name, i => i != 3 && i != 5) : flag;
+            var loose = new[] { 1440, 720, 360, 240 }.Max(w => Loose(joined, w));
+            var shares = Shares(name, 360);
+            var joints = Whirl.Find(flag).Count + Whirl.Hem(dc => dc.DrawDrawing(flag)).Count;
+            log.Add(string.Join("\t", name, route, loose.ToString("0.0000"), string.Join(" ", shares), joints));
+            if (loose > (route == "rays" ? 0.24 : name.Length == 4 ? 0.045 : 0.0145) || shares.Min() < 420 || joints > 0 && name != "Orsén") bad.Add(log.Last());
         }
-
-        log.AddRange(new[] { "", "Every possible row of letters, also those that are not a name", "Arrangement\tletters\tdrawn after the package\trows\tmost loose at 720\tleast pixels of a letter at 720" });
-        foreach (var a in Fitted.Letters)
-        {
-            var rows = Combinations(a.Value).Where(r => Fitted.Route(r) != null).ToList();
-            var loose = rows.Select(r => new { r, v = Loose(Fitted.Make(r, i => a.Key != "rays" || i != 3 && i != 5), 720) }).OrderByDescending(r => r.v).First();
-            var least = rows.Select(r => new { r, v = Shares(r, 720).Min() }).OrderBy(r => r.v).First();
-            Must(least.v > 0, "every letter of " + least.r + " shows");
-            log.Add(string.Join("\t", a.Key, a.Value.Sum(l => l.Length), a.Value.Select((l, i) => l.Count(c => Given[a.Key][i].IndexOf(c) < 0)).Sum(), rows.Count, loose.v.ToString("0.0000") + " " + loose.r, least.v + " " + least.r));
-        }
+        log.AddRange(new[] { "", "Arrangement\tletters of each position\tnames" });
+        foreach (var a in Fitted.Letters) log.Add(a.Key + "\t" + string.Join(" ", a.Value) + "\t" + fitted.Count(n => Fitted.Route(n) == a.Key));
+        log.AddRange(new[] { "", "Flags with a problem: " + bad.Count }.Concat(bad));
         File.WriteAllLines(Path.Combine(folder, "report.tsv"), log, System.Text.Encoding.UTF8);
-        foreach (var line in log) Console.WriteLine(line);
+        foreach (var line in log.Take(12).Concat(log.Skip(log.Count - bad.Count - Fitted.Letters.Count - 3))) Console.WriteLine(line);
 
         const double w1 = 560, h1 = w1 * 2 / 3, gap = 16, row1 = h1 + gap;
         Sheet(Path.Combine(folder, "1-six-flags.png"), 4 * w1 + 5 * gap + 120, 60 + 6 * row1, dc =>
@@ -306,17 +285,22 @@ static class Rebuild
                     Text(dc, k == 0 ? Supplied[i] : k + "  " + char.ToUpperInvariant(Supplied[i][k - 1]), x, y + h2 + 4, 24);
                 }
         });
-        var others = fitted.Where(n => !Supplied.Contains(n)).ToList();
+        // Every flag, 40 on a page.
         const double w3 = 540, h3 = 360;
-        Sheet(Path.Combine(folder, "3-new-names.png"), 4 * (w3 + gap) + gap, (others.Count + 3) / 4 * (h3 + 52) + gap, dc =>
-        {
-            for (var i = 0; i < others.Count; i++)
+        foreach (var kind in fitted.GroupBy(n => Fitted.Route(n)))
+            for (var page = 0; page * 40 < kind.Count(); page++)
             {
-                double x = gap + i % 4 * (w3 + gap), y = gap + i / 4 * (h3 + 52);
-                Flag(dc, Fitted.Make(others[i]), x, y, w3);
-                Text(dc, others[i] + "  •  " + Fitted.Route(others[i]), x, y + h3 + 4, 24);
+                var some = kind.Skip(page * 40).Take(40).ToList();
+                Sheet(Path.Combine(folder, "3-" + kind.Key + "-" + (page + 1).ToString("00") + ".png"), 4 * (w3 + gap) + gap, (some.Count + 3) / 4 * (h3 + 52) + gap, dc =>
+                {
+                    for (var i = 0; i < some.Count; i++)
+                    {
+                        double x = gap + i % 4 * (w3 + gap), y = gap + i / 4 * (h3 + 52);
+                        Flag(dc, Fitted.Make(some[i]), x, y, w3);
+                        Text(dc, some[i], x, y + h3 + 4, 24);
+                    }
+                });
             }
-        });
         var few = new[] { "Idror", "Miranen", "Sélvora", "Serrain", "Neravan", "Avenor" };
         Sheet(Path.Combine(folder, "4-old-and-new.png"), 120 + 2 * (720 + gap) + gap, 60 + few.Length * (480 + gap), dc =>
         {
@@ -342,5 +326,6 @@ static class Rebuild
             }
         });
         Console.WriteLine("Pictures and report.tsv are in " + folder);
+        Must(bad.Count == 0, "every flag is joined, shows every letter and has no joint like a swastika");
     }
 }

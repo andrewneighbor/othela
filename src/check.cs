@@ -196,7 +196,7 @@ static class Check
     }
 
     // The flags that are built from letters.
-    static void FittedLetters()
+    static void FittedLetters(Names names)
     {
         Func<Drawing, Drawing, bool> same = (a, b) => Rebuild.Changed(a, b, 720) == 0;
         Func<string, int, Drawing> without = (name, place) => Fitted.Make(name, i => i != place);
@@ -210,9 +210,10 @@ static class Check
         That(Whirl.Find(Fitted.Make("Ors\u00e9n")).Count > 0, "the search for joints works");
         var paired = new[] { "Idror", "Ind\u00e9n", "Odr\u00e9n", "Osv\u00e9n", "Urd\u00e9n", "Urvar", "Ondar", "Ordor", "Ostar" };
         That(paired.All(n => Fitted.Route(n) == "pairs" && Whirl.Find(Fitted.Make(n)).Count == 0 && Whirl.Hem(dc => dc.DrawDrawing(Fitted.Make(n))).Count == 0 && Rebuild.Shares(n, 360).All(s => s > 0)), "the paired letters all show and make no such joint");
-        That(new[] { "Iddon", "Inror", "Urdor", "Ordar" }.All(n => Fitted.Route(n) == null), "nobody has looked at other names with the letters of Ors\u00e9n or the paired ones, so they cannot be built");
+        That(new[] { "Iddon", "Inror", "Urdor", "Ordar" }.All(n => Fitted.Route(n) == null), "nobody has looked at names that are not in the lists, so they cannot be built");
+        That(names.Rows.Where(r => r.name.All(char.IsLetter) && r.access != "lookup").All(r => Fitted.Route(r.name) != null), "every name of one word has all its letters");
         var letters = Emblem.Flags.First(f => f.Layout == "Letters");
-        That(!letters.Waits("Idror") && letters.Waits("Surovar") && Emblem.Flags.Where(f => f.Trial).All(f => f.Png("Idror", Glaze.At(0)).Length > 1000), "every layout on trial draws a flag");
+        That(letters.Can("Idror") && !letters.Can("Zed") && !letters.Waits("Zed") && Emblem.Flags.Where(f => f.Trial).All(f => f.Png("Idror", Glaze.At(0)).Length > 1000), "every layout on trial draws a flag");
     }
 
     // Arguments: the resource file to write and the folder of typefaces to put in it.
@@ -342,7 +343,7 @@ static class Check
         That(Emblem.All.Select(e => e.Name).Distinct().Count() == Emblem.All.Length, "each shape has its own name");
         That(Emblem.All.Count(e => e.Name == "Flag") == 1 && Emblem.Flags.Select(f => f.FileName).Distinct().Count() == Emblem.Flags.Length, "each flag layout has its own name");
         foreach (var emblem in Emblem.All.Concat(Emblem.Flags))
-            foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" })
+            foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" }.Where(emblem.Can))
             {
                 var picture = emblem.Picture(name, Glaze.At(0), 4);
                 var middle = new byte[4];
@@ -352,7 +353,7 @@ static class Check
         using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(Emblem.Zip(Emblem.All, "X", "S\u00e9vor", Glaze.At(1)))))
             That(zip.Entries.Count == Emblem.All.Length && zip.Entries.All(e => e.Length > 1000), "every shape is in the ZIP file");
         Heraldries(names);
-        FittedLetters();
+        FittedLetters(names);
         That(Tile.Parts("Lis\u00e9")[6] == 1 && Tile.Parts("Lise")[6] == 0, "an accent lights the center");
 
         using (var pack = new ResourceWriter(args[0]))

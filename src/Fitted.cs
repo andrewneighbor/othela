@@ -19,13 +19,22 @@ class Slot : Dictionary<char, Drawing>
 class Arrangement
 {
     public string Name;
-    // Only these spellings can be built, because someone has to look at each new one first. Nothing means all.
-    public string[] Reviewed;
     public Slot[] Body;
     // Only for a hem with letters of its own.
     public Slot[] Hem;
     // Makes the flag from the letters of the body and of the hem.
     public Func<Drawing[], Drawing[], Drawing> Cloth;
+    // How the letters of data/letters.txt are painted and reflected in each position, and how much heavier they are in the hem.
+    // The positions after those of the supplied drawing are for longer names. They fill the open ground of the group.
+    public Frame[] Frames;
+    public double HemLine;
+}
+
+class Frame
+{
+    public readonly Brush Color;
+    public readonly Func<Drawing, Drawing> Place;
+    public Frame(Brush color, Func<Drawing, Drawing> place) { Color = color; Place = place; }
 }
 
 public static class Fitted
@@ -217,16 +226,19 @@ public static class Fitted
     static readonly Arrangement Pairs = new Arrangement
     {
         Name = "pairs",
-        Reviewed = new[] { "IDROR", "INDÉN", "ODRÉN", "OSVÉN", "URDÉN", "URVAR", "ONDAR", "ORDOR", "OSTAR" },
+        Frames = new[] { W, B, G, B, W }.Select(c => new Frame(c, d => Twice(d))).ToArray(),
+        HemLine = 3.5,
         Cloth = (body, hem) =>
         {
             Func<Drawing[], Drawing> tile = letters =>
             {
-                var d = All(letters);
-                return At(240, 240, All(d, Scale(1, -1, d), Scale(-1, 1, d), Scale(-1, -1, d)));
+                var whole = Both(letters);
+                // Without a fifth letter the ground at the edges stays open. A small copy of the first three stands there, a little heavier.
+                var small = letters.Length > 4 ? null : Scale(0.43, Both(hem.Take(3).ToArray()));
+                return At(240, 240, All(whole, small == null ? null : Four(At(240, 0, small))));
             };
-            var small = Scale(0.5, tile(hem));
-            return All(Rows(120, 720, 0, 480, tile(body)), Rows(0, 120, 0, 240, small), Rows(840, 120, 120, 240, small), Lines());
+            var edge = Scale(0.5, tile(hem));
+            return All(Rows(120, 720, 0, 480, tile(body)), Rows(0, 120, 0, 240, edge), Rows(840, 120, 120, 240, edge), Lines());
         },
         // The lines are a little heavier in the hem.
         Body = Paired(0),
@@ -240,6 +252,9 @@ public static class Fitted
     static readonly Arrangement Steps = new Arrangement
     {
         Name = "steps",
+        Frames = new[] { new Frame(G, Side), new Frame(W, Side), new Frame(B, Side), new Frame(G, Side), new Frame(W, Slope), new Frame(B, Slope), new Frame(W, Side),
+            new Frame(B, Side), new Frame(G, Side) },
+        HemLine = 2,
         Cloth = (body, hem) => Framed(Area(720, 480, 0, -120, Down(Four(body))), 240, -180, Down(Four(hem))),
         Body = new[]
         {
@@ -258,7 +273,7 @@ public static class Fitted
             {
                 { 'R', Side(P("M97.67 149.33Q53 133.5 0 189.5L0 208.5Q51 154.5 90.89 156.11Z", B), P("M0 192Q58.5 150 26 73Q37 134 0 174Z", B),
                     P("M96 135 Q72 117 64 105Q84 123 107 135Z M35 35Q79 53 99 96L96 99Q75 75 44 55Z", B)) },
-                { 'S', Side(P("M25 78C6 108 14 132 34 144C48 154 38 180 0 196V210C52 192 68 156 46 138C30 126 24 112 33 84Z", B)) },
+                { 'S', Side(P("M25 78C6 108 14 132 34 144C48 154 38 180 0 196V210C52 192 68 156 46 138C30 126 24 112 33 84Z", B), P("M101 152Q73 134 40 134L48 147Q72 146 97 156.5Z", B)) },
             },
             new Slot
             {
@@ -295,7 +310,7 @@ public static class Fitted
             {
                 { 'R', Side(P("M98.17 148.83Q53 131 0 188L0 210Q51 156 90.39 156.61Z", B), P("M0 193Q61 150 26 73Q36 134 0 173Z", B),
                     P("M96 135 Q71 116 64 105Q85 122 107 135Z M35 35Q81 52 99 96L96 99Q75 75 44 55Z", B)) },
-                { 'S', Side(P("M24 77C5 108 13 133 33 145C47 155 37 179 0 195V211C53 193 69 156 47 137C31 125 25 112 34 85Z", B)) },
+                { 'S', Side(P("M24 77C5 108 13 133 33 145C47 155 37 179 0 195V211C53 193 69 156 47 137C31 125 25 112 34 85Z", B), P("M101 152Q73 134 40 134L48 147Q72 146 97 156.5Z", B)) },
             },
             new Slot
             {
@@ -320,6 +335,7 @@ public static class Fitted
     static readonly Arrangement Petals = new Arrangement
     {
         Name = "petals",
+        Frames = new[] { W, B, G, B, W, G, W, B, W }.Select(c => new Frame(c, d => Both(d))).ToArray(),
         Cloth = (body, hem) => Framed(Slanted(720, 720, Down(All(body))), 240, -180, Down(All(body))),
         Body = new[]
         {
@@ -357,6 +373,7 @@ public static class Fitted
     static readonly Arrangement Arcs = new Arrangement
     {
         Name = "arcs",
+        Frames = new[] { W, B, G, W, B, G, W, G, B }.Select((c, i) => new Frame(c, d => Four(i == 0 || i == 4 ? Turn(45, Side(d)) : Side(d)))).ToArray(),
         Cloth = (body, hem) => Framed(Area(720, 480, -240, -360, Down(All(body))), 288, -228, Down(All(body))),
         Body = new[]
         {
@@ -394,6 +411,7 @@ public static class Fitted
     static readonly Arrangement Branches = new Arrangement
     {
         Name = "branches",
+        Frames = new[] { W, G, B, W, G, B, W, G, B, W, G }.Select(c => new Frame(c, d => Both(d))).ToArray(),
         Cloth = (body, hem) => Framed(Area(720, 720, 0, -360, Down(All(body))), 360, -120, Down(All(body))),
         Body = new[]
         {
@@ -512,8 +530,64 @@ public static class Fitted
     static readonly Arrangement[] arrangements = { Hooks, Pairs, Steps, Petals, Arcs, Branches };
 
     // The letters that each arrangement has for each position. Nothing else can be built.
-    public static readonly Dictionary<string, string[]> Letters = arrangements.ToDictionary(a => a.Name, a => a.Body.Select(s => new string(s.Keys.ToArray())).ToArray())
-        .Concat(new[] { new KeyValuePair<string, string[]>("rays", Star.Select(s => new string(s.Keys.ToArray())).ToArray()) }).ToDictionary(p => p.Key, p => p.Value);
+    public static Dictionary<string, string[]> Letters
+    {
+        get
+        {
+            var all = arrangements.ToDictionary(a => a.Name, a => a.Body.Select(s => new string(s.Keys.ToArray())).ToArray());
+            all["rays"] = Star.Select(s => new string(s.Keys.ToArray())).ToArray();
+            return all;
+        }
+    }
+
+    // The arrangement of each name that someone has looked at. No other spelling can be built.
+    static readonly Dictionary<string, string> Homes = new Dictionary<string, string>();
+
+    static Fitted()
+    {
+        foreach (var a in arrangements.Where(a => a.Frames != null))
+        {
+            Func<Slot[], Slot[]> longer = slots => slots == null ? null : a.Frames.Select((f, i) => i < slots.Length ? slots[i] : new Slot()).ToArray();
+            a.Body = longer(a.Body);
+            a.Hem = longer(a.Hem);
+        }
+        Read(Names.Resource("letters.txt"));
+    }
+
+    // Adds letters and names. A line "steps 3 K M0 0L9 9Z | G:M1 1L2 2Z" is a letter: its arrangement, its position and its
+    // shapes. A shape has the color of its position unless a color stands before it. "=E" is the E of the same position.
+    // A line "steps names Meridén Meridél" gives names their arrangement.
+    public static void Read(string text)
+    {
+        foreach (var line in text.Split('\n').Select(l => l.Trim()).Where(l => l != "" && l[0] != '#'))
+        {
+            var words = line.Split(new[] { ' ' }, 4);
+            if (words[1] == "names")
+            {
+                foreach (var name in line.Split(' ').Skip(2)) Homes[Spell(name)] = words[0];
+                continue;
+            }
+            var at = int.Parse(words[1], CultureInfo.InvariantCulture) - 1;
+            var letter = Spell(words[2])[0];
+            var shapes = words[3].Split('|').Select(s => s.Trim()).ToList();
+            Func<Brush, double, Drawing> draw = (color, thick) => All(shapes.Where(s => s[0] != '=').Select(s => s[1] == ':' ? P(s.Substring(2), Paint(s[0]), thick) : P(s, color, thick)).ToArray());
+            var same = shapes[0][0] == '=' ? shapes[0][1] : ' ';
+            if (words[0] == "rays")
+            {
+                // The rays reflect the second and the sixth letter themselves.
+                Func<Drawing, Drawing> place = d => at == 1 || at == 5 ? d : Side(d);
+                var first = same == ' ' ? null : Star[at][same];
+                Star[at][letter] = c => All(first == null ? null : first(c), place(draw(c, 2)));
+                continue;
+            }
+            var a = arrangements.First(x => x.Name == words[0]);
+            var frame = a.Frames[at];
+            a.Body[at][letter] = All(same == ' ' ? null : a.Body[at][same], frame.Place(draw(frame.Color, 1)));
+            if (a.Hem != null) a.Hem[at][letter] = All(same == ' ' ? null : a.Hem[at][same], frame.Place(draw(frame.Color, a.HemLine)));
+        }
+    }
+
+    static Brush Paint(char color) { return color == 'W' ? W : color == 'B' ? B : color == 'G' ? G : K; }
 
     static string Spell(string name) { return name.Normalize(NormalizationForm.FormC).ToUpperInvariant(); }
 
@@ -521,7 +595,11 @@ public static class Fitted
     public static string Route(string name)
     {
         var word = Spell(name);
-        return word == "ATANAR" ? "old rays" : Letters.Where(a => (a.Key != Pairs.Name || Pairs.Reviewed.Contains(word)) && a.Value.Length == word.Length && a.Value.Select((s, i) => s.IndexOf(word[i]) >= 0).All(has => has)).Select(a => a.Key).FirstOrDefault();
+        string home;
+        if (word == "ATANAR") return "old rays";
+        if (!Homes.TryGetValue(word, out home)) return null;
+        var letters = Letters[home];
+        return word.Length <= letters.Length && word.Select((c, i) => letters[i].IndexOf(c) >= 0).All(has => has) ? home : null;
     }
 
     // The flag of a name, or nothing if a letter has no drawing for its position. Only the shown positions are drawn, from 1.
@@ -534,7 +612,7 @@ public static class Fitted
         if (route == "old rays") return Rays((i, d) => shown(i) ? d : null);
         if (route == "rays") return NewRays((i, color) => shown(i) ? Star[i - 1][word[i - 1]](color) : null);
         var a = arrangements.First(x => x.Name == route);
-        Func<Slot[], Drawing[]> letters = slots => slots == null ? null : slots.Select((s, i) => shown(i + 1) ? s[word[i]] : null).ToArray();
+        Func<Slot[], Drawing[]> letters = slots => slots == null ? null : slots.Take(word.Length).Select((s, i) => shown(i + 1) ? s[word[i]] : null).ToArray();
         return a.Cloth(letters(a.Body), letters(a.Hem));
     }
 }
