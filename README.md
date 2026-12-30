@@ -50,6 +50,9 @@ The Atanari make their flags and family crests from the tiles of a name: the nam
 - **Tile:** one tile.
 - **Pattern:** the tile repeated. It has no seams, so you can repeat the picture too.
 - **Flag:** one of 19 layouts, such as stripes, a cross, a disc or a pennant. **New layout** picks another at random. Choose the underlined layout to pick one yourself.
+- **Flag, Atanari (trial):** a new kind of flag, at the end of the list of layouts. Each letter is one stroke of a repeating pattern in indigo, ivory, blue and gold, whichever color you choose on the right. A new name takes a few seconds, and the same name always has the same flag. Orsén, Atanar, Meridén, Tervain, Saldéra and Ninaran have their own drawings. A name with a space, or with one of the letters j, k, q, w, x or z, has the pole layout instead. New layout never picks this one while it is on trial.
+- **Flag, Letters (trial):** the same kind of flag, but built the way the six drawings were made: every letter has its own outline, drawn for one position in one arrangement. The six flags, Idror and Indén come out exactly as they were drawn. So far 33 names in the lists have all their letters; any other name gets the Atanari (trial) flag.
+- **Flag, Compare (trial):** the supplied drawing, the Atanari (trial) flag and the flag from letters side by side, with each letter alone below them.
 - **Crest:** a shield, for a family.
 - **Banner:** hangs from the top.
 - **Seal:** a round mark, with the center of the tile repeated around it.
@@ -82,6 +85,14 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 | `src/Rules.cs` | Arranges the rules for the window |
 | `src/Tile.cs` | The colors, the tiles, the lettering and the bands |
 | `src/Emblem.cs` | The shapes in Patterns: flag, crest, banner and others |
+| `src/Heraldry.cs` | The Atanari flags: the strokes of the letters, and how they are composed |
+| `data/flags.json` | The six supplied flag drawings |
+| `flags.cmd`, `src/flags.cs` | Draws the Atanari flags beside the supplied drawings in `dist/flags`. `flags catalog` measures the flag of every name, which takes about an hour |
+| `src/Fitted.cs` | The Atanari flags from letters: the outline of each letter for its position, and how the group repeats |
+| `src/Whirl.cs` | Finds joints that look like a swastika: four arms that bend the same way. No composed flag with one is used |
+| `rebuild.cmd`, `src/rebuild.cs` | Builds the flags from letters without the saved drawings, compares the six with `assets/flags/` pixel by pixel, and puts pictures and a report in `dist/rebuilt` |
+| `audit.cmd`, `src/audit.cs` | Looks for such joints in the tile and the flags of every name, in `dist/audit`. Takes one to two hours |
+| `assets/flags/` | The six supplied drawings and the corrected Idror and Indén as SVG, only for comparison |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `assets/fonts/` | Bricolage Grotesque and Gabarito, under the SIL Open Font License |
 | `src/Update.cs` | Finds and installs a newer version |

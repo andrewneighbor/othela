@@ -685,7 +685,7 @@
           </DockPanel>
           <StackPanel x:Name="layoutField" Orientation="Horizontal">
             <TextBlock Style="{StaticResource Word}">Flag layout</TextBlock>
-            <ComboBox x:Name="layout" Width="102" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Flag layout"/>
+            <ComboBox x:Name="layout" Width="132" FontSize="19" Margin="0,0,0,4" AutomationProperties.Name="Flag layout"/>
             <Button x:Name="newLayout" Style="{StaticResource Secondary}" Padding="12,4,12,5" Margin="10,0,0,4"
                     ToolTip="Another flag layout at random">New layout</Button>
           </StackPanel>
