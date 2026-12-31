@@ -182,7 +182,6 @@ static class Check
         That(new[] { "pairs", "rays", "branches" }.All(r => Fitted.Letters[r].All(l => "ABCDEFGHIJKLMNOPQRSTUVWXYZ\u00c9".All(x => l.IndexOf(x) >= 0))), "every letter has a drawing for every position, so any name can be typed");
         That(names.Rows.Where(r => r.name.All(char.IsLetter)).All(r => Fitted.For(r.name).Word.Length == r.name.Length), "every recorded name is drawn from all its letters");
         That(Fitted.For("Zoe").Drawn == "ZOEZO" && Fitted.For("Suri").Drawn == "SURI", "a very short name is written again");
-        That(Emblem.Flags[0].Layout == "Letters", "the flag from letters is the first one");
         Func<string, int[]> tile = n => Rebuild.Pixels(Emblem.All[0].Picture(n, Glaze.Atanari, 10));
         That(tile("Elaral").SequenceEqual(tile("ELARAL")) && !tile("Elaral").SequenceEqual(tile("Elarel")), "a name always has the same tile, and another letter shows");
         That(same(Fitted.Make("Orvel\u00e9va"), Fitted.Dye(Fitted.Make("Orvel\u00e9va"), Glaze.Atanari.Colors)) && !same(Fitted.Make("Orvel\u00e9va"), Fitted.Dye(Fitted.Make("Orvel\u00e9va"), Glaze.At(1).Colors)), "the first colors are those of the supplied flags, and others change them");
@@ -312,13 +311,33 @@ static class Check
         That(Tile.Letters("12 \u0416") == "" && Tile.Letters("\u00c9a!") == "ea", "only letters from a to z count");
         That(Emblem.All.Select(e => e.Name).Distinct().Count() == Emblem.All.Length, "each shape has its own name");
         That(Emblem.All.Count(e => e.Name == "Flag") == 1 && Emblem.Flags.Select(f => f.FileName).Distinct().Count() == Emblem.Flags.Length, "each flag layout has its own name");
+        var layouts = new[] { "Imperial seal", "Great band", "Hoist chevron", "Divided standard", "Lozenge", "Processional", "Spearpoint", "Daybreak",
+            "Three suns", "Streamers", "Eightfold", "Ascending sash", "Undertow", "High vault", "Twin pennons", "Vanishing point" };
+        That(Emblem.Flags.Select(f => f.Layout).SequenceEqual(layouts) && Emblem.All.Single(e => e.Name == "Flag") == Emblem.Flags[0], "the flag has the 16 layouts, and Imperial seal is the first");
+        That(layouts.Select(Emblem.Place).SequenceEqual(Enumerable.Range(0, 16)) && new[] { "", "Letters", "Swallowtail", "Pole", "The Eye", "Stairway", "3", "imperial" }.All(l => Emblem.Place(l) == 0), "a layout is remembered by its name, and any other text gives the first");
+        // Where the cloth is cut away, by column and row of the grid.
+        var cuts = new System.Collections.Generic.Dictionary<string, int[][]>
+        {
+            { "Spearpoint", new[] { new[] { 34, 12 }, new[] { 27, 12 } } }, { "Streamers", new[] { new[] { 34, 7 }, new[] { 34, 16 }, new[] { 20, 7 } } },
+            { "Twin pennons", new[] { new[] { 24, 12 }, new[] { 34, 5 }, new[] { 34, 19 } } }, { "Vanishing point", new[] { new[] { 32, 3 }, new[] { 32, 20 }, new[] { 12, 1 } } }
+        };
+        foreach (var flag in Emblem.Flags)
+        {
+            var picture = flag.Picture("S\u00e9va", Glaze.Atanari, 10);
+            var pixels = Rebuild.Pixels(picture);
+            That(!pixels.SequenceEqual(Rebuild.Pixels(flag.Picture("Elaral", Glaze.Atanari, 10))), flag.Layout + " shows the tile of the name");
+            int[][] open;
+            if (!cuts.TryGetValue(flag.Layout, out open)) That(pixels.All(p => (p >> 24 & 255) == 255), flag.Layout + " covers the whole cloth");
+            else That(open.All(o => pixels[(o[1] * 10 + 5) * 360 + o[0] * 10 + 5] == 0), flag.Layout + " is transparent where it is cut");
+        }
         foreach (var emblem in Emblem.All.Concat(Emblem.Flags))
             foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" })
             {
                 var picture = emblem.Picture(name, Glaze.At(0), 4);
-                var middle = new byte[4];
-                picture.CopyPixels(new System.Windows.Int32Rect(picture.PixelWidth / 2, picture.PixelHeight / 2, 1, 1), middle, 4, 0);
-                That(middle[3] == 255, "the " + emblem.FileName + " of " + name + " is drawn");
+                // Every shape has cloth here. In the middle of Twin pennons there is none.
+                var inside = new byte[4];
+                picture.CopyPixels(new System.Windows.Int32Rect(picture.PixelWidth / 4, picture.PixelHeight / 2, 1, 1), inside, 4, 0);
+                That(inside[3] == 255, "the " + emblem.FileName + " of " + name + " is drawn");
             }
         using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(Emblem.Zip(Emblem.All, "X", "S\u00e9va", Glaze.At(1)))))
             That(zip.Entries.Count == Emblem.All.Length && zip.Entries.All(e => e.Length > 1000), "every shape is in the ZIP file");

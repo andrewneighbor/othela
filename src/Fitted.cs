@@ -665,7 +665,7 @@ public static class Fitted
         return slots == null ? null : slots.Take(word.Length).Select((s, i) => shown(i + 1) ? s[word[i]] : null).ToArray();
     }
 
-    // The flag of a name. Only the shown positions are drawn, from 1.
+    // The whole cloth of a name with its hems, as in the supplied drawings. Only the checks use it. Only the shown positions are drawn, from 1.
     public static Drawing Make(string name, Func<int, bool> shown = null)
     {
         var plan = For(name);

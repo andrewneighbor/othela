@@ -23,7 +23,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.6.0.0")]
+[assembly: AssemblyVersion("2.7.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -151,6 +151,8 @@ class App
     readonly SavedNames saved = new SavedNames(Path.Combine(folder, "saved-names.txt"));
     // Holds the look that was chosen. Without this file the application follows Windows.
     readonly string lookFile = Path.Combine(folder, "look.txt");
+    // Holds the name of the flag layout that was chosen.
+    readonly string layoutFile = Path.Combine(folder, "flag.txt");
 
     readonly Window window;
     readonly ListBox nav;
@@ -251,6 +253,7 @@ class App
         Fill(craft, guide.kinds.Select(k => new Option(k.kind == "Avel" ? "an Avel" : A(k.kind.ToLowerInvariant()), k.kind)).ToArray());
         Fill(shapes, Emblem.All.Select(e => new Sample(e.Name, e.Name)).ToArray());
         Fill(layout, Emblem.Flags.Select(f => new Option(f.Layout.ToLowerInvariant(), f.Layout)).ToArray());
+        layout.SelectedIndex = Emblem.Place(Kept(layoutFile));
         // In the order of PatternColors.
         Fill(colors, new[] { "Atanari", "White", "Gold", "Green", "Red", "Sky", "Blue" }.Select((c, i) => new Sample(c, i.ToString())).ToArray());
         Find<FrameworkElement>("rulesPage").DataContext = guide;
@@ -268,6 +271,8 @@ class App
             var release = box == tradition || box == association;
             box.SelectionChanged += delegate { if (!filling) Refresh(true, false, release); };
         }
+        // Back and forward change it too, so the layout on screen is always the one that is kept.
+        layout.SelectionChanged += delegate { KeepLayout(); };
         starts.TextChanged += delegate
         {
             startsHint.Visibility = starts.Text == "" ? Visibility.Visible : Visibility.Hidden;
@@ -343,14 +348,17 @@ class App
 
     int StartingLook()
     {
-        try
-        {
-            var look = Array.IndexOf(Look.All, File.ReadAllText(lookFile).Trim());
-            if (look >= 0) return look;
-        }
+        var look = Array.IndexOf(Look.All, Kept(lookFile));
+        return look >= 0 ? look : WindowsLook();
+    }
+
+    // What a file holds, or nothing if it cannot be read.
+    static string Kept(string file)
+    {
+        try { return File.ReadAllText(file).Trim(); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        return WindowsLook();
+        return "";
     }
 
     static int WindowsLook()
@@ -383,6 +391,15 @@ class App
         {
             Directory.CreateDirectory(folder);
             File.WriteAllText(lookFile, Look.All[Look.Now]);
+        });
+    }
+
+    void KeepLayout()
+    {
+        Try("Could not remember this layout. ", delegate
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(layoutFile, Value(layout));
         });
     }
 
@@ -669,7 +686,8 @@ class App
         filling = true;
         if (v.Choices != null)
         {
-            for (var i = 0; i < used; i++) if (choices[i].HasItems) Choose(choices[i], v.Choices[i]);
+            // Only a view of the patterns shows a layout. The others leave it as it is.
+            for (var i = 0; i < used; i++) if (choices[i].HasItems && (choices[i] != layout || v.Role == "Patterns")) Choose(choices[i], v.Choices[i]);
             FillForm();
             FillShelf();
         }

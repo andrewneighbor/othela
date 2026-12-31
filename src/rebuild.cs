@@ -202,17 +202,6 @@ static class Rebuild
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var folder = args[0];
         Directory.CreateDirectory(folder);
-        // Pictures that were saved with Download, named after the flag: orsen.png and so on.
-        if (args.Length > 1)
-        {
-            foreach (var name in Supplied)
-            {
-                var picture = new FormatConvertedBitmap(BitmapFrame.Create(new Uri(Path.GetFullPath(Path.Combine(args[1], Names.Plain(name).ToLowerInvariant() + ".png")))), PixelFormats.Pbgra32, null, 0);
-                var drawn = Pixels(Picture(Read(name), picture.PixelWidth));
-                Console.WriteLine(name + ": " + picture.PixelWidth + " by " + picture.PixelHeight + ", pixels that are not the same as in the drawing: " + Pixels(picture).Zip(drawn, (x, y) => x == y ? 0 : 1).Sum());
-            }
-            return;
-        }
         var log = new List<string> { "Pixels that are not exactly the same as in the supplied drawing, by width" };
         foreach (var name in Supplied.Concat(Corrected))
         {
