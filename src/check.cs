@@ -161,40 +161,6 @@ static class Check
         Directory.Delete(folder, true);
     }
 
-    // Everything that decides how a flag looks, without the accents.
-    static string Plan(Heraldry flag)
-    {
-        return flag.Pattern.Symmetry.Name + flag.Pattern.Symmetry.Width + string.Join("|", flag.Marks.Select(m => string.Join(" ", m.At, m.Base, m.From, m.To, m.Fork, m.Bend, m.Paint)));
-    }
-
-    static void Heraldries(Names names)
-    {
-        Func<string, string> spell = name => string.Join(" ", Pattern.Spell(name).Select(m => m.Letter + (m.Base == m.Letter ? "" : "=" + m.Base) + m.Occurrence + "/" + m.Total));
-        That(spell(names.Pattern("Avel Reavoden")) == spell("Reavoden") && spell("REAVODEN") == spell("reavoden"), "a flag does not depend on the title or on capitals");
-        That(spell("orse\u0301n") == spell("Ors\u00e9n") && spell("Ors\u00e9n") == "O1/1 R1/1 S1/1 \u00c9=E1/1 N1/1", "an accent stays with its letter");
-        // The names and leading letters of Cases.json in the design package.
-        var leads = "Atanar A,Ors\u00e9n O,Orsen O,Merid\u00e9n E,Tervain T,Sald\u00e9ra A,Ninaran N,Serrador R,Aladara A".Split(',');
-        That(leads.All(l => Pattern.Lead(Pattern.Spell(l.Split(' ')[0])) == l.Split(' ')[1][0]), "the most frequent letter leads, and the first one wins a tie");
-        Func<string, char, string> at = (name, letter) => string.Join(" ", Pattern.Spell(name).Where(m => m.Base == letter).Select(m => m.At + m.Job));
-        That(at("Atanar", 'A') == "1field 3answer 5seam" && at("Ninaran", 'N') == "1field 3answer 7seam", "the third letter reaches across the seam");
-        That(at("Aladara", 'A') == "1field 3answer 5seam 7close", "a fourth letter closes the pattern");
-        That(at("Olenor", 'O') == "1field 5answer" && at("Reavoden", 'O') == "5join" && at("Leyrar", 'Y') == "3join", "each letter keeps its place");
-        That(!Heraldry.Can("Zed") && !Heraldry.Can("House of Zed") && !Heraldry.Can("") && Heraldry.Make("Zed") == null, "a character without a drawing has no flag");
-        That(names.Rows.Where(r => !r.name.Contains(" ") && r.access != "lookup").All(r => Heraldry.Can(r.name)), "every name that can be drawn has letters with a drawing");
-
-        That(new[] { "Atanar", "Ors\u00e9n", "Merid\u00e9n", "Tervain", "Sald\u00e9ra", "Ninaran" }.All(n => Heraldry.Make(n).Pattern == null), "the supplied drawings are used");
-        var orsen = Heraldry.Composed("Orsen");
-        That(Plan(orsen) == Plan(Heraldry.Composed("Ors\u00e9n")), "an accent changes nothing else in a flag");
-        That(orsen.Marks[3].Form.Accent == null && Heraldry.Composed("Ors\u00e9n").Marks[3].Form.Accent != null, "an accent has its lozenge");
-        // The accent, a pair, three and four of a letter, and names that must not look alike.
-        var flags = new[] { "Iravel", "Olenor", "Atanar", "Aladara", "Miredo", "Sareli", "Surovar", "Eldeneli", "Emenal", "Maelen", "Orisare", "Orisera" }.Select(n => Heraldry.Composed(n)).ToList();
-        That(flags.All(f => f != null) && flags.Select(f => f.Pattern.Drawn).Distinct().Count() == flags.Count, "each name has a flag of its own, also with the same letters in another order");
-        That(flags.All(f => f.Marks.Select(m => m.At).SequenceEqual(Enumerable.Range(1, f.Name.Length))), "a flag has every letter in order");
-        That(flags.All(f => Flags.Loose(f, 240) == 0 && Flags.Faintest(f) > 0.005), "every line is joined and every letter shows, also on a small flag");
-        That(flags.All(f => !f.Joints().Any()), "no composed flag has a joint like a swastika");
-        That(Emblem.Flags.Count(f => f.Trial) == 2 && Emblem.Flags[0].Layout == "Letters", "the flag from letters is the first one");
-    }
-
     // The flags that are built from letters.
     static void FittedLetters(Names names)
     {
@@ -204,16 +170,22 @@ static class Check
         That(Rebuild.Supplied.All(n => Rebuild.Shares(n, 360).All(s => s > 0)), "each letter of a supplied flag shows");
         That(same(Fitted.Make("Ors\u00e9n"), Fitted.Make("orse\u0301n")) && !same(Fitted.Make("Ors\u00e9n"), Fitted.Make("Orsen")) && same(without("Ors\u00e9n", 4), without("Orsen", 4)), "an accent only changes its own letter");
         That(same(without("Merid\u00e9n", 7), without("Merid\u00e9l", 7)) && !same(Fitted.Make("Merid\u00e9n"), Fitted.Make("Merid\u00e9l")), "one other letter changes nothing else");
-        That(new[] { "", "Zed", "Orsan\u00e9", "Nesr\u00f3", "Ors\u00e9ns" }.All(n => Fitted.Route(n) == null && Fitted.Make(n) == null), "a letter without a drawing for its position is not replaced by another one");
+        That(new[] { "", "12 \u0416" }.All(n => Fitted.For(n) == null && Fitted.Make(n) == null) && new[] { "A", "Zed", "Zo\u00eb", "Quixby", "House of Zed", "Rathenvir\u2019s Rise", "Constantinopolis", "S\u00e9va \ud83d\ude00" }.All(n => Fitted.Make(n) != null), "any name with a letter from A to Z can be drawn");
+        That(Fitted.For("Cape Navar").Word == "CAPENAVAR" && Fitted.For("Rathenvir\u2019s Rise").Word == "RATHENVIRS" && Fitted.For("Constantinopolis").Word == "CONSTANTINO"
+            && Fitted.For("House of Idror").Word == "IDROR" && Fitted.Route("House of Atanar") == "old rays", "a name with too many letters is drawn from its longest word");
+        That(new[] { "s\u00e9va", "S\u00c9VA", "Se\u0301va" }.All(n => Fitted.For(n).Drawn == Fitted.For("S\u00e9va").Drawn) && Fitted.For("Seva").Drawn == "SEVA", "capitals do not matter and accents do");
         That(Rebuild.Corrected.All(n => same(Rebuild.Read(n), Fitted.Make(n))) && Fitted.Route("inde\u0301n") == "pairs", "Idror and Ind\u00e9n are the same as their corrected drawings");
         // Four arms that bend the same way look like a swastika. The approved flag of Ors\u00e9n has such a joint, which shows that the search finds them.
         That(Whirl.Find(Fitted.Make("Ors\u00e9n")).Count > 0, "the search for joints works");
         var paired = new[] { "Idror", "Ind\u00e9n", "Odr\u00e9n", "Osv\u00e9n", "Urd\u00e9n", "Urvar", "Ondar", "Ordor", "Ostar" };
         That(paired.All(n => Fitted.Route(n) == "pairs" && Whirl.Find(Fitted.Make(n)).Count == 0 && Whirl.Hem(dc => dc.DrawDrawing(Fitted.Make(n))).Count == 0 && Rebuild.Shares(n, 360).All(s => s > 0)), "the paired letters all show and make no such joint");
-        That(new[] { "Iddon", "Inror", "Urdor", "Ordar" }.All(n => Fitted.Route(n) == null), "nobody has looked at names that are not in the lists, so they cannot be built");
-        That(names.Rows.Where(r => r.name.All(char.IsLetter) && r.access != "lookup").All(r => Fitted.Route(r.name) != null), "every name of one word has all its letters");
-        var letters = Emblem.Flags.First(f => f.Layout == "Letters");
-        That(letters.Can("Idror") && !letters.Can("Zed") && !letters.Waits("Zed") && Emblem.Flags.Where(f => f.Trial || f == letters).All(f => f.Png("Idror", Glaze.At(0)).Length > 1000), "the layouts with letters draw a flag");
+        That(new[] { "pairs", "rays", "branches" }.All(r => Fitted.Letters[r].All(l => "ABCDEFGHIJKLMNOPQRSTUVWXYZ\u00c9".All(x => l.IndexOf(x) >= 0))), "every letter has a drawing for every position, so any name can be typed");
+        That(names.Rows.Where(r => r.name.All(char.IsLetter)).All(r => Fitted.For(r.name).Word.Length == r.name.Length), "every recorded name is drawn from all its letters");
+        That(Fitted.For("Zoe").Drawn == "ZOEZO" && Fitted.For("Suri").Drawn == "SURI", "a very short name is written again");
+        That(Emblem.Flags[0].Layout == "Letters", "the flag from letters is the first one");
+        Func<string, int[]> tile = n => Rebuild.Pixels(Emblem.All[0].Picture(n, Glaze.Atanari, 10));
+        That(tile("Elaral").SequenceEqual(tile("ELARAL")) && !tile("Elaral").SequenceEqual(tile("Elarel")), "a name always has the same tile, and another letter shows");
+        That(same(Fitted.Make("Orvel\u00e9va"), Fitted.Dye(Fitted.Make("Orvel\u00e9va"), Glaze.Atanari.Colors)) && !same(Fitted.Make("Orvel\u00e9va"), Fitted.Dye(Fitted.Make("Orvel\u00e9va"), Glaze.At(1).Colors)), "the first colors are those of the supplied flags, and others change them");
     }
 
     // Arguments: the resource file to write and the folder of typefaces to put in it.
@@ -334,16 +306,14 @@ static class Check
         Updates();
         Looks();
 
-        var tiles = names.Rows.Select(r => r.name).Distinct().Select(n => string.Join(" ", Tile.Parts(n))).ToList();
-        That(tiles.Distinct().Count() > tiles.Count * 0.75, "most names have a tile of their own");
         That(names.Pattern("ardeveth mountains") == "Ardeveth" && names.Pattern("Avel S\u00e9va") == "S\u00e9va"
-            && names.Pattern("Lisia Orsen, member of Avel X") == "Lisia", "a typed name has the same tiles as in the lists");
+            && names.Pattern("Lisia Orsen, member of Avel X") == "Lisia" && names.Pattern("Zoe Quix, member of Avel Tarn") == "Zoe Quix", "a typed name has the same tiles as in the lists");
         That(names.Pattern(" House of Zed ") == "House of Zed" && names.Pattern("Sevor") == "Sevor", "other names are drawn as they are typed");
         That(Tile.Letters("12 \u0416") == "" && Tile.Letters("\u00c9a!") == "ea", "only letters from a to z count");
         That(Emblem.All.Select(e => e.Name).Distinct().Count() == Emblem.All.Length, "each shape has its own name");
         That(Emblem.All.Count(e => e.Name == "Flag") == 1 && Emblem.Flags.Select(f => f.FileName).Distinct().Count() == Emblem.Flags.Length, "each flag layout has its own name");
         foreach (var emblem in Emblem.All.Concat(Emblem.Flags))
-            foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" }.Where(n => { emblem.Compose(n, default(System.Threading.CancellationToken)); return emblem.Can(n); }))
+            foreach (var name in new[] { "A", "S\u00e9vor", "House of Zed" })
             {
                 var picture = emblem.Picture(name, Glaze.At(0), 4);
                 var middle = new byte[4];
@@ -352,9 +322,7 @@ static class Check
             }
         using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(Emblem.Zip(Emblem.All, "X", "S\u00e9va", Glaze.At(1)))))
             That(zip.Entries.Count == Emblem.All.Length && zip.Entries.All(e => e.Length > 1000), "every shape is in the ZIP file");
-        Heraldries(names);
         FittedLetters(names);
-        That(Tile.Parts("Lis\u00e9")[6] == 1 && Tile.Parts("Lise")[6] == 0, "an accent lights the center");
 
         using (var pack = new ResourceWriter(args[0]))
             foreach (var font in Directory.GetFiles(args[1], "*.ttf"))

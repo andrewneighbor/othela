@@ -1,4 +1,4 @@
-// The flags of the Atanari, built from the letters of the supplied drawings. Every letter was drawn for one position in
+// The flags and tiles of the Atanari, built from the letters of the supplied drawings. Every letter was drawn for one position in
 // one arrangement: its outline, place, reflections, color and order of painting belong together. Nothing here stretches.
 using System;
 using System.Collections.Generic;
@@ -28,6 +28,11 @@ class Arrangement
     // The positions after those of the supplied drawing are for longer names. They fill the open ground of the group.
     public Frame[] Frames;
     public double HemLine;
+    // One group with its middle at 0, and the side of the square in which it repeats. Cut means that nothing may reach
+    // out of its square. Otherwise the neighbors overlap.
+    public Func<Drawing[], Drawing> Group;
+    public double Side = 480;
+    public bool Cut;
 }
 
 class Frame
@@ -144,6 +149,9 @@ public static class Fitted
     static readonly Arrangement Hooks = new Arrangement
     {
         Name = "hooks",
+        Group = body => Four(body),
+        Side = 240,
+        Cut = true,
         Cloth = (body, hem) =>
         {
             var group = Four(body);
@@ -223,22 +231,26 @@ public static class Fitted
         };
     }
 
+    // A square of 480.
+    static Drawing PairTile(Drawing[] letters, Drawing[] heavier)
+    {
+        var whole = Both(letters);
+        // Without a fifth letter the ground at the edges stays open. A small copy of the first three stands there, a little heavier.
+        var small = letters.Length > 4 ? null : Scale(0.43, Both(heavier.Take(3).ToArray()));
+        return At(240, 240, All(whole, small == null ? null : Four(At(240, 0, small))));
+    }
+
     static readonly Arrangement Pairs = new Arrangement
     {
         Name = "pairs",
+        Group = body => At(-240, -240, PairTile(body, body)),
+        Cut = true,
         Frames = new[] { W, B, G, B, W }.Select(c => new Frame(c, d => Twice(d))).ToArray(),
         HemLine = 3.5,
         Cloth = (body, hem) =>
         {
-            Func<Drawing[], Drawing> tile = letters =>
-            {
-                var whole = Both(letters);
-                // Without a fifth letter the ground at the edges stays open. A small copy of the first three stands there, a little heavier.
-                var small = letters.Length > 4 ? null : Scale(0.43, Both(hem.Take(3).ToArray()));
-                return At(240, 240, All(whole, small == null ? null : Four(At(240, 0, small))));
-            };
-            var edge = Scale(0.5, tile(hem));
-            return All(Rows(120, 720, 0, 480, tile(body)), Rows(0, 120, 0, 240, edge), Rows(840, 120, 120, 240, edge), Lines());
+            var edge = Scale(0.5, PairTile(hem, hem));
+            return All(Rows(120, 720, 0, 480, PairTile(body, hem)), Rows(0, 120, 0, 240, edge), Rows(840, 120, 120, 240, edge), Lines());
         },
         // The lines are a little heavier in the hem.
         Body = Paired(0),
@@ -252,6 +264,7 @@ public static class Fitted
     static readonly Arrangement Steps = new Arrangement
     {
         Name = "steps",
+        Group = body => Down(Four(body)),
         Frames = new[] { new Frame(G, Side), new Frame(W, Side), new Frame(B, Side), new Frame(G, Side), new Frame(W, Slope), new Frame(B, Slope), new Frame(W, Side),
             new Frame(B, Side), new Frame(G, Side) },
         HemLine = 2,
@@ -335,6 +348,7 @@ public static class Fitted
     static readonly Arrangement Petals = new Arrangement
     {
         Name = "petals",
+        Group = body => Down(All(body)),
         Frames = new[] { W, B, G, B, W, G, W, B, W }.Select(c => new Frame(c, d => Both(d))).ToArray(),
         Cloth = (body, hem) => Framed(Slanted(720, 720, Down(All(body))), 240, -180, Down(All(body))),
         Body = new[]
@@ -373,6 +387,7 @@ public static class Fitted
     static readonly Arrangement Arcs = new Arrangement
     {
         Name = "arcs",
+        Group = body => Down(All(body)),
         Frames = new[] { W, B, G, W, B, G, W, G, B }.Select((c, i) => new Frame(c, d => Four(i == 0 || i == 4 ? Turn(45, Side(d)) : Side(d)))).ToArray(),
         Cloth = (body, hem) => Framed(Area(720, 480, -240, -360, Down(All(body))), 288, -228, Down(All(body))),
         Body = new[]
@@ -411,6 +426,7 @@ public static class Fitted
     static readonly Arrangement Branches = new Arrangement
     {
         Name = "branches",
+        Group = body => Down(All(body)),
         Frames = new[] { W, G, B, W, G, B, W, G, B, W, G }.Select(c => new Frame(c, d => Both(d))).ToArray(),
         Cloth = (body, hem) => Framed(Area(720, 720, 0, -360, Down(All(body))), 360, -120, Down(All(body))),
         Body = new[]
@@ -464,7 +480,7 @@ public static class Fitted
     }
 
     // The flag of Atanar. Its three As are three shells in each ray, so one letter is drawn in two places and colors.
-    static Drawing Rays(Func<int, Drawing, Drawing> letter)
+    static Drawing Rays(Func<int, Drawing, Drawing> letter, bool alone = false)
     {
         Func<double, double, Brush, Brush, Drawing> rays = (width, height, outer, middle) => Scale(width / 200, height / 320,
             All(letter(1, Shell(200, 320, 165, 263, outer)), letter(3, Shell(147, 235, 111, 176, middle)), letter(5, Shell(94, 150, 64, 99, G))));
@@ -480,8 +496,10 @@ public static class Fitted
             letter(4, Scale(0.52, Hub(G))),
             letter(5, Around(70, 0.25, 0.24, P("M0 -44Q54 -3 0 44Q-54 -3 0 -44Z M0 -24Q-22 0 0 24Q22 0 0 -24Z", G))),
             letter(6, Four(At(120, 120, All(Around(30, 0.58, 0.62, Wave(G)), Around(30, 0.22, 0.24, Wave(B)), Disc(6, W))))));
+        var group = All(back, crowns, star, corners);
+        if (alone) return group;
         var edge = Scale(0.5, Tiles(240, 0, 2880, 0, 240, hem));
-        return All(At(-360, 120, Tiles(720, 360, 1800, 0, 720, All(back, crowns, star, corners))), At(0, 840, edge), edge,
+        return All(At(-360, 120, Tiles(720, 360, 1800, 0, 720, group)), At(0, 840, edge), edge,
             Box(0, 113, Width, 14, K), Box(0, 117, Width, 6, G), Box(0, 833, Width, 14, K), Box(0, 837, Width, 6, G));
     }
 
@@ -513,7 +531,7 @@ public static class Fitted
         },
     };
 
-    static Drawing NewRays(Func<int, Brush, Drawing> letter)
+    static Drawing NewRays(Func<int, Brush, Drawing> letter, bool alone = false)
     {
         Func<double, double, Brush, Brush, Drawing> rays = (width, height, outer, middle) => Scale(width / 200, height / 320, All(letter(1, outer), letter(3, middle), letter(5, G)));
         // Every second ray is a reflection, so the curls of O do not all turn the same way.
@@ -521,10 +539,12 @@ public static class Fitted
         Func<double, double, Drawing, Drawing> cross = (distance, angle, d) => Turn(angle, turns(At(0, -distance, d)));
         var star = All(cross(196, 0, All(P(Leaf(68, 170), K), rays(70, 172, W, B))), cross(178, 45, All(P(Leaf(42, 99), K), rays(43, 100, B, W))), Four(letter(4, W)));
         var corners = All((from x in new[] { -360, 360 } from y in new[] { -360, 360 } select At(x, y, Scale(0.671, star))).ToArray());
+        var group = All(Four(Side(letter(6, B))), Four(Side(letter(2, G))), star, corners);
+        if (alone) return group;
         Func<int, Brush, Drawing> ray = (i, color) => turns(At(0, -70, Scale(0.18, 0.162, letter(i, color))));
         Func<int, Brush, Drawing> around = (i, color) => Four(Side(Scale(0.36, letter(i, color))));
         var edge = Scale(0.5, Tiles(240, 0, 2880, 0, 240, All(ray(1, W), around(2, B), ray(3, B), Four(Scale(0.36, letter(4, G))), ray(5, G), around(6, B))));
-        return All(At(-360, 120, Tiles(720, 360, 1800, 0, 720, All(Four(Side(letter(6, B))), Four(Side(letter(2, G))), star, corners))), At(0, 840, edge), edge, Lines());
+        return All(At(-360, 120, Tiles(720, 360, 1800, 0, 720, group)), At(0, 840, edge), edge, Lines());
     }
 
     static readonly Arrangement[] arrangements = { Hooks, Pairs, Steps, Petals, Arcs, Branches };
@@ -540,7 +560,7 @@ public static class Fitted
         }
     }
 
-    // The arrangement of each name that someone has looked at. No other spelling can be built.
+    // The arrangement of each recorded name. Any other spelling gets one from its letters, in Choose.
     static readonly Dictionary<string, string> Homes = new Dictionary<string, string>();
 
     static Fitted()
@@ -589,30 +609,142 @@ public static class Fitted
 
     static Brush Paint(char color) { return color == 'W' ? W : color == 'B' ? B : color == 'G' ? G : K; }
 
-    static string Spell(string name) { return name.Normalize(NormalizationForm.FormC).ToUpperInvariant(); }
-
-    // The arrangement that has a drawing for every letter of a name in its position, or nothing.
-    public static string Route(string name)
+    // The capital letters that count. Only É keeps its accent.
+    static string Spell(string text)
     {
-        var word = Spell(name);
-        string home;
-        if (word == "ATANAR") return "old rays";
-        if (!Homes.TryGetValue(word, out home)) return null;
-        var letters = Letters[home];
-        return word.Length <= letters.Length && word.Select((c, i) => letters[i].IndexOf(c) >= 0).All(has => has) ? home : null;
+        return new string(text.Normalize(NormalizationForm.FormC).ToUpperInvariant().Select(c => c == 'É' || char.IsSurrogate(c) ? c : Names.Plain(c.ToString()).ToUpperInvariant().FirstOrDefault())
+            .Where(c => c == 'É' || c >= 'A' && c <= 'Z').ToArray());
     }
 
-    // The flag of a name, or nothing if a letter has no drawing for its position. Only the shown positions are drawn, from 1.
-    public static Drawing Make(string name, Func<int, bool> shown = null)
+    // How a name is drawn.
+    public class Plan
+    {
+        public string Route;
+        // The letters of the name that are drawn. A name of up to three letters is written again until the group is full.
+        public string Word, Drawn;
+    }
+
+    static readonly Dictionary<string, Plan> plans = new Dictionary<string, Plan>();
+
+    // The plan of any text with a letter from A to Z, or nothing.
+    public static Plan For(string name)
+    {
+        lock (plans)
+        {
+            Plan plan;
+            if (!plans.TryGetValue(name, out plan)) plans[name] = plan = Choose(name);
+            return plan;
+        }
+    }
+
+    static Plan Choose(string name)
     {
         var word = Spell(name);
-        var route = Route(name);
+        if (word == "") return null;
+        string home;
+        // No arrangement has room for more than 11 letters. Then the longest word stands for the name, and of two the last: House of Idror.
+        if (word.Length > 11) word = name.Split(' ', '-').Select(Spell).OrderBy(w => w.Length).Last();
+        if (word.Length > 11) word = word.Substring(0, 11);
+        if (word == "ATANAR") return new Plan { Route = "old rays", Word = word, Drawn = word };
+        var all = Letters;
+        var routes = Homes.TryGetValue(word, out home) ? new[] { home } : word.Length < 6 ? new[] { "pairs" } : word.Length == 6 ? new[] { "rays" } : new[] { "steps", "petals", "arcs", "branches" }.Where(r => all[r].Length >= word.Length).ToArray();
+        var drawn = word.Length > 3 ? word : string.Concat(Enumerable.Repeat(word, 5)).Substring(0, 5);
+        // An arrangement that has all letters. The letters also decide between several, so a name always has the same.
+        var able = routes.Where(r => drawn.Select((c, i) => all[r][i].IndexOf(c) >= 0).All(has => has)).ToArray();
+        return new Plan { Route = able[word.Select((c, i) => (i + 1) * c).Sum() % able.Length], Word = word, Drawn = drawn };
+    }
+
+    public static string Route(string name)
+    {
+        var plan = For(name);
+        return plan == null ? null : plan.Route;
+    }
+
+    static Drawing[] Take(Slot[] slots, string word, Func<int, bool> shown)
+    {
+        return slots == null ? null : slots.Take(word.Length).Select((s, i) => shown(i + 1) ? s[word[i]] : null).ToArray();
+    }
+
+    // The flag of a name. Only the shown positions are drawn, from 1.
+    public static Drawing Make(string name, Func<int, bool> shown = null)
+    {
+        var plan = For(name);
+        if (plan == null) return null;
         if (shown == null) shown = i => true;
-        if (route == null) return null;
-        if (route == "old rays") return Rays((i, d) => shown(i) ? d : null);
-        if (route == "rays") return NewRays((i, color) => shown(i) ? Star[i - 1][word[i - 1]](color) : null);
-        var a = arrangements.First(x => x.Name == route);
-        Func<Slot[], Drawing[]> letters = slots => slots == null ? null : slots.Take(word.Length).Select((s, i) => shown(i + 1) ? s[word[i]] : null).ToArray();
-        return a.Cloth(letters(a.Body), letters(a.Hem));
+        var word = plan.Drawn;
+        if (plan.Route == "old rays") return Rays((i, d) => shown(i) ? d : null);
+        if (plan.Route == "rays") return NewRays((i, color) => shown(i) ? Star[i - 1][word[i - 1]](color) : null);
+        var a = arrangements.First(x => x.Name == plan.Route);
+        return a.Cloth(Take(a.Body, word, shown), Take(a.Hem, word, shown));
+    }
+
+    // One group of the pattern of a name, in a square of 1 around 0.
+    class Unit
+    {
+        public Drawing Group;
+        public bool Cut;
+    }
+
+    static readonly Dictionary<string, Unit> units = new Dictionary<string, Unit>();
+    static readonly Dictionary<Tuple<string, Brush>, Drawing> dyed = new Dictionary<Tuple<string, Brush>, Drawing>();
+
+    static Unit One(string name)
+    {
+        Unit unit;
+        if (units.TryGetValue(name, out unit)) return unit;
+        var plan = For(name);
+        var word = plan.Drawn;
+        if (plan.Route == "old rays") unit = new Unit { Group = Scale(1 / 720.0, Rays((i, d) => d, true)), Cut = true };
+        else if (plan.Route == "rays") unit = new Unit { Group = Scale(1 / 720.0, NewRays((i, color) => Star[i - 1][word[i - 1]](color), true)), Cut = true };
+        else
+        {
+            var a = arrangements.First(x => x.Name == plan.Route);
+            unit = new Unit { Group = Scale(1 / a.Side, a.Group(Take(a.Body, word, i => true))), Cut = a.Cut };
+        }
+        return units[name] = unit;
+    }
+
+    // The same drawing in other colors: the ground, and what is ivory, blue and gold here.
+    public static Drawing Dye(Drawing drawing, Brush[] colors) { return Dye(drawing, colors, new Dictionary<Drawing, Drawing>()); }
+
+    // A letter stands in many places of a drawing. It is recolored once, or the copy needs many times the memory.
+    static Drawing Dye(Drawing drawing, Brush[] colors, Dictionary<Drawing, Drawing> done)
+    {
+        Drawing copy;
+        if (done.TryGetValue(drawing, out copy)) return copy;
+        Func<Brush, Brush> dye = b => b == K ? colors[0] : b == W ? colors[1] : b == B ? colors[2] : b == G ? colors[3] : b;
+        var group = drawing as DrawingGroup;
+        if (group != null) return done[drawing] = Placed(group.Transform, group.ClipGeometry, group.Children.Select(d => Dye(d, colors, done)).ToArray());
+        var shape = (GeometryDrawing)drawing;
+        return done[drawing] = Still(new GeometryDrawing(dye(shape.Brush), shape.Pen == null ? null : new Pen(dye(shape.Pen.Brush), shape.Pen.Thickness) { LineJoin = shape.Pen.LineJoin }, shape.Geometry));
+    }
+
+    // A wall of groups. The colors are the ground and the three colors of the letters.
+    public static void Wall(DrawingContext dc, string name, Brush[] colors, Point at, double size, int columns, int rows)
+    {
+        var area = new Rect(at, new Size(size * columns, size * rows));
+        dc.DrawRectangle(colors[0], null, area);
+        if (For(name) == null) return;
+        if (dyed.Count > 300)
+        {
+            dyed.Clear();
+            units.Clear();
+        }
+        var unit = One(name);
+        Drawing group;
+        var key = Tuple.Create(name, colors[1]);
+        if (!dyed.TryGetValue(key, out group)) dyed[key] = group = Dye(unit.Group, colors);
+        dc.PushClip(new RectangleGeometry(area));
+        var over = unit.Cut ? 0 : 1;
+        for (var row = -over; row < rows + over; row++)
+            for (var column = -over; column < columns + over; column++)
+            {
+                dc.PushTransform(new MatrixTransform(size, 0, 0, size, at.X + (column + 0.5) * size, at.Y + (row + 0.5) * size));
+                if (unit.Cut) dc.PushClip(new RectangleGeometry(new Rect(-0.5, -0.5, 1, 1)));
+                dc.DrawDrawing(group);
+                if (unit.Cut) dc.Pop();
+                dc.Pop();
+            }
+        dc.Pop();
     }
 }

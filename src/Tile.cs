@@ -51,12 +51,12 @@ public class Glaze : INotifyPropertyChanged
     public Brush Ground { get { return Colors[0]; } }
     public Brush Ink { get { return Colors[4]; } }
 
-    // Each look has a ground, figure, second color and light, in the order of Tile.Paint, and the ink of the name.
+    // Each look has a ground, figure, second color and light, and the ink of the name.
     static readonly Glaze[] All =
     {
         new Glaze("#F3F8F8 #1B3A9E #86B4E6 #FFC629 #0F2350", "#1D2747 #6F93E6 #34498A #FFC629 #EDF2FD", "#17161A #CDD6DE #4A6FE6 #FFC629 #F3F8F8"),
         new Glaze("#FFC629 #0F2350 #FFFFFF #D4402B #0F2350", "#6E4300 #F2B632 #A06A08 #FF8A66 #FFE7AE", "#201E22 #FFC629 #7A5B0A #FF6A50 #FFC629"),
-        new Glaze("#0E7A62 #D6F2E4 #FFC629 #FFC629 #FFFFFF", "#083D32 #46AE8E #C8981C #FFC629 #D9F5E8", "#17161A #37AD89 #14503F #FFC629 #56CFAA"),
+        new Glaze("#0E7A62 #D6F2E4 #6CC7A6 #FFC629 #FFFFFF", "#083D32 #46AE8E #C8981C #FFC629 #D9F5E8", "#17161A #37AD89 #14503F #FFC629 #56CFAA"),
         new Glaze("#CB3A26 #FFE1DA #0F2350 #FFC629 #FFFFFF", "#641C12 #EC7B63 #2A0D14 #FFC629 #FFE4DD", "#201E22 #E8604A #6B221A #FFC629 #FF846E"),
         new Glaze("#86B4E6 #0F2350 #FFFFFF #FFC629 #0F2350", "#21486A #86B4E6 #0F2740 #FFC629 #E2F0FC", "#17161A #86B4E6 #2E4A68 #FFC629 #A3CAF3"),
         new Glaze("#1B3A9E #F3F8F8 #86B4E6 #FFC629 #FFFFFF", "#152B7C #7D9EF0 #0C1848 #FFC629 #E8EEFF", "#201E22 #5478EE #1F2F74 #FFC629 #94ADFF"),
@@ -82,175 +82,43 @@ public class Glaze : INotifyPropertyChanged
     }
 
     public static Glaze At(int place) { return All[place % All.Length]; }
+
+    // The colors of the supplied flags: indigo, ivory, blue and gold. They are the same in every look.
+    public static readonly Glaze Atanari = new Glaze(Enumerable.Repeat("#1C204B #EFE5C9 #7E9CB6 #DFAD58 #EFE5C9", 3).ToArray());
 }
 
-// A tile is 100 units wide. Links, corners, edges and scatter are drawn in one quarter and mirrored
-// into the other three. Each shape is a color letter (ground, figure, second, light) and a path.
-// "~" draws the outline only.
+// The tile of a name: one group of the letters that src/Fitted.cs draws.
 public static class Tile
 {
-    static readonly string[] Links =
-    {
-        "", "~f M50 0A50 50 0 0 1 0 50", "~f M50 0L0 50", "~f M50 0A50 50 0 0 1 0 50|~f M0 0L50 50",
-    };
-
-    static readonly string[] Corners =
-    {
-        "f " + Disc(0, 0, 27) + "|m " + Disc(0, 0, 15),
-        "f " + Disc(0, 0, 32) + "|g " + Disc(0, 0, 24) + "|f " + Disc(0, 0, 15),
-        "f M0 0H34L0 34Z|m M0 0H17L0 17Z",
-        "f M0 0Q32 4 37 37Q4 32 0 0Z|m M5 5Q24 9 29 29Q9 24 5 5Z",
-        "f M0 0H26V13H13V26H0Z|m M0 0H10V10H0Z",
-        "f M0 0H42Q13 13 0 42Z|m " + Disc(0, 0, 9),
-        "f M0 0Q18 -7 35 0Q18 7 0 0ZM0 0Q-7 18 0 35Q7 18 0 0ZM0 0Q19 8 26 26Q8 19 0 0Z",
-        "f " + Disc(0, 0, 32) + "|m " + Disc(0, 0, 25) + "|f " + Disc(0, 0, 12),
-    };
-
-    static readonly string[] Edges =
-    {
-        "m " + Disc(50, 0, 11) + "|m " + Disc(0, 50, 11),
-        "f M36 0L50 17V0ZM0 36L17 50H0Z",
-        "m M50 0Q36 12 50 27ZM0 50Q12 36 27 50Z",
-        "f M47 0H50V22H47ZM0 47V50H22V47Z|f " + Disc(50, 22, 5) + "|f " + Disc(22, 50, 5),
-        "f M50 -14L64 0L50 14L36 0ZM0 36L14 50L0 64L-14 50Z|m M50 -6L56 0L50 6L44 0ZM0 44L6 50L0 56L-6 50Z",
-        "f " + Disc(50, 0, 12) + "|f " + Disc(0, 50, 12) + "|g " + Disc(50, 0, 6) + "|g " + Disc(0, 50, 6),
-    };
-
-    static readonly string[] Scatter =
-    {
-        "",
-        "f " + Disc(37, 21, 2.6) + "|f " + Disc(21, 37, 2.6),
-        "m " + Disc(37, 21, 4) + "|m " + Disc(21, 37, 4),
-        "f M37 16L41 21L37 26L33 21ZM21 32L25 37L21 42L17 37Z",
-        "m M31 25Q35 15 43 17Q41 25 31 25ZM25 31Q15 35 17 43Q25 41 25 31Z",
-        "f " + Disc(28, 28, 3.2),
-    };
-
-    const int Centers = 7;
-    static readonly Dictionary<string, Geometry> paths = new Dictionary<string, Geometry>();
-
-    static string Disc(double x, double y, double r)
-    {
-        return string.Format(CultureInfo.InvariantCulture, "M{0} {1}A{2} {2} 0 1 0 {3} {1}A{2} {2} 0 1 0 {0} {1}Z", x - r, y, r, x + r);
-    }
-
     // The letters that count. A name without any has no tile.
     public static string Letters(string name) { return new string(Names.Plain(name).Where(c => c >= 'a' && c <= 'z').ToArray()); }
 
-    // The letters choose the parts, so a name always has the same tile. The first letter picks the
-    // ground, the next four the corner, edge, center and link, and all of them together the scatter.
-    // An accented letter lights the center.
-    public static int[] Parts(string name)
-    {
-        var s = Letters(name);
-        Func<int, int, int> letter = (i, kinds) => (s[i % s.Length] - 'a' + i * s.Length) % kinds;
-        return new[]
-        {
-            letter(0, 2), letter(1, Corners.Length), letter(2, Edges.Length), letter(3, Centers), letter(4, Links.Length),
-            s.Select((c, i) => (i + 1) * (c - 'a')).Sum() % Scatter.Length,
-            Names.Plain(name) != name.ToLowerInvariant() ? 1 : 0,
-            s.Length > 6 ? 12 : 8,
-        };
-    }
-
-    // The brushes for the tile of a name, in the order of Paint.
-    public static Brush[] Colors(string name, Glaze glaze)
-    {
-        var c = glaze.Colors;
-        return Parts(name)[0] == 1 ? new[] { c[1], c[0], c[2], c[3] } : c;
-    }
-
     public static void Draw(DrawingContext dc, string name, Glaze glaze, Point at, double size, int columns, int rows)
     {
-        var p = Parts(name);
-        var c = Colors(name, glaze);
-        var area = new Rect(at, new Size(size * columns, size * rows));
-        dc.DrawRectangle(c[0], null, area);
-        dc.PushClip(new RectangleGeometry(area));
+        Fitted.Wall(dc, name, glaze.Colors, at, size, columns, rows);
+    }
 
-        // One layer at a time across the whole wall. Shapes that reach into the next tile stay complete.
-        foreach (var layer in new[] { Links[p[4]], Corners[p[1]], Edges[p[2]], Scatter[p[5]], null })
-            for (var row = 0; row < rows; row++)
-                for (var column = 0; column < columns; column++)
-                {
-                    var x = at.X + column * size;
-                    var y = at.Y + row * size;
-                    var k = size / 100;
-                    if (layer == null)
-                    {
-                        dc.PushTransform(new MatrixTransform(k, 0, 0, k, x + size / 2, y + size / 2));
-                        Center(dc, p, c);
-                        dc.Pop();
-                    }
-                    else for (var quarter = 0; quarter < 4; quarter++)
-                    {
-                        bool right = quarter % 2 == 1, low = quarter > 1;
-                        dc.PushTransform(new MatrixTransform(right ? -k : k, 0, 0, low ? -k : k, right ? x + size : x, low ? y + size : y));
-                        Paint(dc, layer, c);
-                        dc.Pop();
-                    }
-                }
+    // A low strip of the same wall. It shows the middle of tiles that are twice as high, because whole ones are too fine there.
+    public static void Strip(DrawingContext dc, string name, Glaze glaze, Point at, double height, int columns)
+    {
+        dc.PushClip(new RectangleGeometry(new Rect(at, new Size(columns * height, height))));
+        Draw(dc, name, glaze, new Point(at.X, at.Y - height / 2), 2 * height, (columns + 1) / 2, 1);
         dc.Pop();
     }
 
-    public static void Center(DrawingContext dc, int[] p, Brush[] c)
-    {
-        switch (p[3])
-        {
-            case 0: Petals(dc, 8, "f M0 0Q-8 -12 0 -25Q8 -12 0 0Z", c, 0); break;
-            case 1: Paint(dc, "f M0 -24L24 0L0 24L-24 0Z|m M-12 -12H12V12H-12Z", c); break;
-            case 2: Petals(dc, p[7], "f M-3.5 0L0 -25L3.5 0Z", c, 0); break;
-            case 3: Paint(dc, "f " + Disc(0, 0, 21) + "|g " + Disc(0, 0, 14), c); break;
-            case 4: Petals(dc, 4, Clover, c, 0); break;
-            case 5:
-                Petals(dc, 4, "m M0 0Q-10 -12 0 -23Q10 -12 0 0Z", c, 45);
-                Petals(dc, 4, "f M0 0Q-9 -13 0 -26Q9 -13 0 0Z", c, 0);
-                break;
-            default:
-                Petals(dc, 2, "f M-17 -17H17V17H-17Z", c, 0, 45);
-                Paint(dc, "m " + Disc(0, 0, 13), c);
-                break;
-        }
-        Paint(dc, p[6] == 1 ? "a " + Disc(0, 0, 7.5) : "g " + Disc(0, 0, 7.5) + "|f " + Disc(0, 0, 3.5), c);
-    }
-
-    const string Clover = "f M0 0C-17 -8 -13 -25 0 -25C13 -25 17 -8 0 0Z";
-
-    static void Petals(DrawingContext dc, int count, string shape, Brush[] c, double start, double step = 0)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            dc.PushTransform(new RotateTransform(start + i * (step == 0 ? 360.0 / count : step)));
-            Paint(dc, shape, c);
-            dc.Pop();
-        }
-    }
+    static readonly Geometry clover = Geometry.Parse("M0 0C-17 -8 -13 -25 0 -25C13 -25 17 -8 0 0Z");
 
     // The mark beside a saved name.
     public static void Mark(DrawingContext dc, Brush ink, Point center, double size)
     {
         dc.PushTransform(new MatrixTransform(size / 50, 0, 0, size / 50, center.X, center.Y));
-        Petals(dc, 4, Clover, new[] { ink, ink }, 0);
-        dc.Pop();
-    }
-
-    static void Paint(DrawingContext dc, string shapes, Brush[] c)
-    {
-        if (shapes == "") return;
-        foreach (var shape in shapes.Split('|'))
+        for (var i = 0; i < 4; i++)
         {
-            var line = shape[0] == '~';
-            var path = shape.Substring(line ? 3 : 2);
-            Geometry geometry;
-            if (!paths.TryGetValue(path, out geometry))
-            {
-                geometry = Geometry.Parse(path);
-                geometry.Freeze();
-                paths[path] = geometry;
-            }
-            var brush = c["gfma".IndexOf(shape[line ? 1 : 0])];
-            dc.DrawGeometry(line ? null : brush, line ? new Pen(brush, 3.5) : null, geometry);
+            dc.PushTransform(new RotateTransform(i * 90));
+            dc.DrawGeometry(ink, null, clover);
+            dc.Pop();
         }
+        dc.Pop();
     }
 }
 
@@ -341,7 +209,7 @@ public class Tiles : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         if (Word != null && Glaze != null && ActualHeight > 0)
-            Tile.Draw(dc, Word, Glaze, new Point(), ActualHeight, (int)Math.Round(ActualWidth / ActualHeight), 1);
+            Tile.Strip(dc, Word, Glaze, new Point(), ActualHeight, (int)Math.Round(ActualWidth / ActualHeight));
     }
 }
 
@@ -462,8 +330,9 @@ public class Face : FrameworkElement
         double width = ActualWidth, height = ActualHeight;
         var ink = Item.Glaze.Ink;
         dc.DrawRectangle(Item.Glaze.Ground, null, new Rect(0, 0, width, height));
-        if (columns > 0)
-            Tile.Draw(dc, Item.Pattern, Item.Glaze, new Point(width - columns * tile, 0), tile, columns, Open ? Rows(height) : 1);
+        var wall = new Point(width - columns * tile, 0);
+        if (columns > 0 && Open) Tile.Draw(dc, Item.Pattern, Item.Glaze, wall, tile, columns, Rows(height));
+        else if (columns > 0) Tile.Strip(dc, Item.Pattern, Item.Glaze, wall, tile, columns);
 
         var note = NoteBelow ? Lettering.Small(Item.Note, Open ? 18 : 15, ink) : null;
         var block = Capital * size + (lines.Length - 1) * Leading * size;

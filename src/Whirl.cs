@@ -31,7 +31,7 @@ public class Whirl
     static readonly Color[] Flag = new[] { "#EFE5C9", "#7E9CB6", "#DFAD58", "#1C204B" }.Select(c => (Color)ColorConverter.ConvertFromString(c)).ToArray();
 
     // The nearest color of each pixel, as its place in the palette.
-    static byte[] Colors(Drawing flag, int width, int height, Color[] palette)
+    static byte[] Colors(Drawing flag, int width, int height)
     {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
@@ -47,9 +47,9 @@ public class Whirl
         for (var i = 0; i < pixels.Length; i++)
         {
             int p = pixels[i], least = int.MaxValue;
-            for (var c = 0; c < palette.Length; c++)
+            for (var c = 0; c < Flag.Length; c++)
             {
-                int r = (p >> 16 & 255) - palette[c].R, g = (p >> 8 & 255) - palette[c].G, b = (p & 255) - palette[c].B, far = r * r + g * g + b * b;
+                int r = (p >> 16 & 255) - Flag[c].R, g = (p >> 8 & 255) - Flag[c].G, b = (p & 255) - Flag[c].B, far = r * r + g * g + b * b;
                 if (far < least) { least = far; near[i] = (byte)c; }
             }
         }
@@ -69,11 +69,11 @@ public class Whirl
         return Find(dc => { dc.PushTransform(new ScaleTransform(3, 3)); draw(dc); dc.Pop(); }, 1440, 336);
     }
 
-    // The worst joints of a flag, or of another drawing of this size and these colors. The last color is the ground.
-    public static List<Whirl> Find(Drawing flag, double width = 1440, double height = 960, Color[] palette = null)
+    // The worst joints of a flag, or of another drawing in these colors.
+    public static List<Whirl> Find(Drawing flag, double width = 1440, double height = 960)
     {
         int w = (int)(width * Wide / 1440), h = (int)(height * Wide / 1440);
-        var colors = Colors(flag, w, h, palette ?? Flag);
+        var colors = Colors(flag, w, h);
         var found = Reaches.AsParallel().AsOrdered().SelectMany(reach =>
         {
             var some = new List<Whirl>();

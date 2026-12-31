@@ -96,7 +96,8 @@ public class Names
         var given = text.Split(' ')[0];
         var row = Rows.FirstOrDefault(r => same(r.label, text) || same(r.name, text))
             ?? Rows.FirstOrDefault(r => (r.pool == "personal" || r.pool == "context") && same(r.name, given));
-        return row != null ? row.name : text;
+        // A full name without a record is drawn without its Avel.
+        return row != null ? row.name : text.Split(new[] { ", member of " }, StringSplitOptions.None)[0];
     }
 
     // Lower case without accents, so "sel" finds "Sélvora".

@@ -2,7 +2,7 @@
 
 # Othéla name generator
 
-A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 1 MB. It needs no installation, and it works without an internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
+A Windows application that draws names from the Othéla naming database. It is one file, `Othela.exe`, about 2 MB. It needs no installation, and it works without an internet connection. It runs on Windows 10 (version 1903 or later) and Windows 11.
 
 ## Download
 
@@ -27,7 +27,7 @@ Each name is a band. Choose a band, or use the arrow keys, to open it. Point at 
 - **Rules** explains how to make a name of your own: openings, endings, spelling and sounds.
 - **Save** keeps a name on this computer, in `%APPDATA%\Othela\saved-names.txt`.
 
-The tiles beside a name are drawn from its letters, so a name always has the same pattern. An accented letter lights the center of the tile. The colors depend on the place in the list and on the colors you choose for the window.
+The tiles beside a name are made of its letters, so a name always has the same pattern. The colors depend on the place in the list and on the colors you choose for the window.
 
 Three small buttons at the top right change the colors: **Light** (sun), **Night** (moon) and **Black** (circle). Until you choose one, Othéla follows Windows: Light, or Black when Windows is dark. Saved pictures use the colors on screen. Your choice is kept in `%APPDATA%\Othela\look.txt`; delete that file to follow Windows again.
 
@@ -47,18 +47,17 @@ The generator only gives names that are recorded in the database. It never joins
 
 The Atanari make their flags and family crests from the tiles of a name: the name of the family, the place or whatever the flag is for. Patterns opens on the name that was on screen. Type any other name to replace it. The button beside the name types é.
 
+The tiles are built the way the six supplied flags were made: every letter has its own outline, drawn for one position in one arrangement. Names of up to 5, of 6, and of 7 to 11 letters have arrangements of their own. A longer name, or one of several words with more than 11 letters together, is drawn from its longest word. Orsén, Atanar, Meridén, Tervain, Saldéra, Ninaran, Idror and Indén come out exactly as they were drawn.
+
 - **Tile:** one tile.
 - **Pattern:** the tile repeated. It has no seams, so you can repeat the picture too.
-- **Flag:** one of 19 layouts. The first one, **letters**, is described below. The others are made of tiles, such as stripes, a cross, a disc or a pennant. **New layout** picks another at random. Choose the underlined layout to pick one yourself.
-- **Flag, letters:** the flags of the Atanari in indigo, ivory, blue and gold, whichever color you choose on the right. They are built the way the six supplied drawings were made: every letter has its own outline, drawn for one position in one arrangement. Orsén, Atanar, Meridén, Tervain, Saldéra, Ninaran, Idror and Indén come out exactly as they were drawn. Every name of one word in the lists has its letters. Another name has no flag here, because someone has to look at each new flag first. Choose another layout for it.
-- **Flag, Composed (trial):** the first trial, only kept for comparison. Each letter is one stroke that is stretched until the strokes meet. A new name takes a few seconds. A name with a space, or with one of the letters j, k, q, w, x or z, has none. New layout never picks a layout on trial.
-- **Flag, Compare (trial):** the supplied drawing, the composed flag and the flag from letters side by side, with each letter alone below them.
+- **Flag:** one of 19 layouts. The first one, **letters**, is the whole cloth with a hem above and below. The others put the tiles in stripes, a cross, a disc, a pennant and so on. **New layout** picks another at random. Choose the underlined layout to pick one yourself.
 - **Crest:** a shield, for a family.
 - **Banner:** hangs from the top.
-- **Seal:** a round mark, with the center of the tile repeated around it.
-- **Border:** one row of tiles, for the edge of a page. It repeats without a seam.
+- **Seal:** a round mark, with small tiles around the large one.
+- **Border:** a narrow strip of the pattern, for the edge of a page. It repeats without a seam.
 
-Choose one of six colors on the right. **Download** saves the shape on screen as a PNG file with a longest side of about 2400 pixels. **Download all** saves every shape in that color in one ZIP file, with the flag in the layout on screen. Outside a crest, banner, seal or cut flag the picture is transparent.
+Choose the colors on the right. The first ones, indigo, ivory, blue and gold, are those of the supplied flags. The other six are the ones in the lists. **Download** saves the shape on screen as a PNG file with a longest side of about 2400 pixels. **Download all** saves every shape in that color in one ZIP file, with the flag in the layout on screen. Outside a crest, banner, seal or cut flag the picture is transparent.
 
 A recorded name has the same tile here as in the lists. A full name uses its given name, so type the household or the Avel by itself for the crest of a family.
 
@@ -85,14 +84,10 @@ Replace `data/catalog.json` with the new edition, then run `build.cmd`. The buil
 | `src/Rules.cs` | Arranges the rules for the window |
 | `src/Tile.cs` | The colors, the tiles, the lettering and the bands |
 | `src/Emblem.cs` | The shapes in Patterns: flag, crest, banner and others |
-| `src/Heraldry.cs` | The Atanari flags: the strokes of the letters, and how they are composed |
-| `data/flags.json` | The six supplied flag drawings |
-| `flags.cmd`, `src/flags.cs` | Draws the Atanari flags beside the supplied drawings in `dist/flags`. `flags catalog` measures the flag of every name, which takes about an hour |
-| `src/Fitted.cs` | The Atanari flags from letters: the letters of the supplied drawings, and how the group of each arrangement repeats |
-| `data/letters.txt` | The other letters for these flags, and the arrangement of each name |
-| `src/Whirl.cs` | Finds joints that look like a swastika: four arms that bend the same way. No composed flag with one is used |
-| `rebuild.cmd`, `src/rebuild.cs` | Builds the flags from letters without the saved drawings, compares the supplied ones with `assets/flags/` pixel by pixel, checks the flag of every name, and puts pictures and a report in `dist/rebuilt`. Takes almost an hour |
-| `audit.cmd`, `src/audit.cs` | Looks for such joints in the tile and the flags of every name, in `dist/audit`. Takes one to two hours |
+| `src/Fitted.cs` | Builds the tiles and the flag from letters: the letters of the supplied drawings, and how the group of each arrangement repeats |
+| `data/letters.txt` | All other letters, and the arrangement of each name in the lists. A name that is not in it gets one by its letters |
+| `src/Whirl.cs` | Finds joints that look like a swastika: four arms that bend the same way. `rebuild.cmd` looks for them |
+| `rebuild.cmd`, `src/rebuild.cs` | Builds the flags from letters, compares the supplied ones with `assets/flags/` pixel by pixel, checks the flag and the tile of every name, and puts pictures and a report in `dist/rebuilt`. Takes almost an hour |
 | `assets/flags/` | The six supplied drawings and the corrected Idror and Indén as SVG, only for comparison |
 | `src/App.cs`, `src/Window.xaml` | The window |
 | `assets/fonts/` | Bricolage Grotesque and Gabarito, under the SIL Open Font License |

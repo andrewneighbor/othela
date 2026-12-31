@@ -8,7 +8,6 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -24,7 +23,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Othéla name generator")]
 [assembly: AssemblyProduct("Othéla")]
-[assembly: AssemblyVersion("2.5.1.0")]
+[assembly: AssemblyVersion("2.6.0.0")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 class Role
@@ -163,9 +162,6 @@ class App
     readonly Random random = new Random();
     // The flag layouts that are still to come, in random order.
     readonly List<int> comingLayouts = new List<int>();
-    // The flag that is being composed.
-    CancellationTokenSource composing;
-    string composingName;
     readonly Guide guide = Guide.Load();
     // The choices that a step in the history remembers. The first ones choose what is drawn.
     readonly Selector[] choices;
@@ -254,9 +250,9 @@ class App
             new Chapter("Spell it", "spellPage", 3), new Chapter("Say it", "sayPage", 4), new Chapter("Check it", "checkPage", 5));
         Fill(craft, guide.kinds.Select(k => new Option(k.kind == "Avel" ? "an Avel" : A(k.kind.ToLowerInvariant()), k.kind)).ToArray());
         Fill(shapes, Emblem.All.Select(e => new Sample(e.Name, e.Name)).ToArray());
-        Fill(layout, Emblem.Flags.Select(f => new Option(f.Trial ? f.Layout + " (trial)" : f.Layout.ToLowerInvariant(), f.Layout)).ToArray());
-        // In the order of the glazes.
-        Fill(colors, new[] { "White", "Gold", "Green", "Red", "Sky", "Blue" }.Select((c, i) => new Sample(c, i.ToString())).ToArray());
+        Fill(layout, Emblem.Flags.Select(f => new Option(f.Layout.ToLowerInvariant(), f.Layout)).ToArray());
+        // In the order of PatternColors.
+        Fill(colors, new[] { "Atanari", "White", "Gold", "Green", "Red", "Sky", "Blue" }.Select((c, i) => new Sample(c, i.ToString())).ToArray());
         Find<FrameworkElement>("rulesPage").DataContext = guide;
         FillForm();
         FillShelf();
@@ -470,12 +466,11 @@ class App
         roleKey = key;
         var role = Roles[key];
         bool lookup = key == "Look up", patterns = key == "Patterns";
-        // The patterns open on the name that was on screen, in its color.
+        // The patterns open on the name that was on screen.
         var shown = patterns ? list.SelectedItem as Item : null;
 
         nav.SelectedItem = nav.Items.Cast<ListBoxItem>().FirstOrDefault(i => (string)i.Tag == key);
         starts.Text = shown == null ? "" : shown.Pattern;
-        if (shown != null && shown.CanCopy) Choose(colors, (list.SelectedIndex % colors.Items.Count).ToString());
         startsLabel.Text = lookup ? "Find" : patterns ? "The pattern of" : "starting with";
         startsHint.Text = lookup ? "a name or description" : patterns ? "any name" : "any letter";
         starts.MinWidth = lookup ? 420 : patterns ? 170 : 84;
@@ -536,35 +531,20 @@ class App
         Find<ScrollViewer>("reader").ScrollToTop();
     }
 
-    Glaze PatternGlaze { get { return Glaze.At(int.Parse(Value(colors))); } }
+    // The colors of the supplied flags come first, then those of the lists.
+    static Glaze PatternColors(int i) { return i == 0 ? Glaze.Atanari : Glaze.At(i - 1); }
+
+    Glaze PatternGlaze { get { return PatternColors(int.Parse(Value(colors))); } }
 
     // The shapes on screen. The flag has the layout that is chosen.
     List<Emblem> Shapes { get { return Emblem.All.Select(e => e.Name == "Flag" ? Emblem.Flags[layout.SelectedIndex] : e).ToList(); } }
 
-    Emblem Layout { get { return Emblem.Flags[layout.SelectedIndex]; } }
-
-    async void ComposeFlag(string name)
-    {
-        var flag = Layout;
-        if (composing != null && composingName == flag.Layout + name) return;
-        if (composing != null) composing.Cancel();
-        var mine = composing = new CancellationTokenSource();
-        composingName = flag.Layout + name;
-        await Task.Run(() => flag.Compose(name, mine.Token));
-        if (mine != composing) return;
-        composing = null;
-        if (roleKey != "Patterns" || names.Pattern(starts.Text) != name) return;
-        ShowSamples();
-        Say(view.Status = PatternStatus());
-    }
-
     // Every layout comes once before one comes again.
     void NewLayout()
     {
-        var name = names.Pattern(starts.Text);
-        comingLayouts.RemoveAll(i => i == layout.SelectedIndex || !Emblem.Flags[i].Can(name));
+        comingLayouts.Remove(layout.SelectedIndex);
         if (comingLayouts.Count == 0)
-            comingLayouts.AddRange(Enumerable.Range(0, Emblem.Flags.Length).Where(i => i != layout.SelectedIndex && !Emblem.Flags[i].Trial && Emblem.Flags[i].Can(name)).OrderBy(i => random.Next()));
+            comingLayouts.AddRange(Enumerable.Range(0, Emblem.Flags.Length).Where(i => i != layout.SelectedIndex).OrderBy(i => random.Next()));
         layout.SelectedIndex = comingLayouts[0];
         comingLayouts.Remove(layout.SelectedIndex);
     }
@@ -575,11 +555,10 @@ class App
         if (Tile.Letters(starts.Text) == "") return;
         var name = names.Pattern(starts.Text);
         var all = Shapes;
-        if (Layout.Waits(name)) ComposeFlag(name);
         for (var i = 0; i < all.Count; i++)
-            ((Sample)shapes.Items[i]).Picture = all[i].Waits(name) || !all[i].Can(name) ? null : all[i].Picture(name, PatternGlaze, all[i].Fit(260, 260));
+            ((Sample)shapes.Items[i]).Picture = all[i].Picture(name, PatternGlaze, all[i].Fit(260, 260));
         for (var i = 0; i < colors.Items.Count; i++)
-            ((Sample)colors.Items[i]).Picture = Emblem.All[0].Picture(name, Glaze.At(i), 10);
+            ((Sample)colors.Items[i]).Picture = Emblem.All[0].Picture(name, PatternColors(i), 10);
         ShowEmblem();
     }
 
@@ -590,7 +569,6 @@ class App
         var scale = VisualTreeHelper.GetDpi(window).DpiScaleX;
         var shape = Shapes[shapes.SelectedIndex];
         var name = names.Pattern(starts.Text);
-        if (shape.Waits(name) || !shape.Can(name)) { emblem.Source = null; return; }
         var picture = shape.Picture(name, PatternGlaze, shape.Fit(easel.ActualWidth * scale, easel.ActualHeight * scale));
         emblem.Source = picture;
         emblem.Width = picture.PixelWidth / scale;
@@ -605,35 +583,13 @@ class App
         if (typed == "") return "Type a name to see its pattern.";
         if (Tile.Letters(typed) == "") return "Type at least one letter from A to Z.";
         var name = names.Pattern(typed);
-        if ((Layout.Trial || Layout.Layout == "Letters") && Value(shapes) == "Flag") return FlagStatus(name);
         if (!string.Equals(name, typed, StringComparison.OrdinalIgnoreCase)) return "Drawn from the name " + name + ", as in the lists.";
-        var recorded = Recorded(typed);
-        if (recorded != null && recorded.ToLowerInvariant() != typed.ToLowerInvariant())
-            return "The recorded spelling is " + recorded + ". The accent lights the center.";
+        var recorded = names.Rows.FirstOrDefault(r => Names.Plain(r.name) == Names.Plain(typed));
+        if (recorded != null && recorded.name.ToLowerInvariant() != typed.ToLowerInvariant())
+            return "The recorded spelling is " + recorded.name + ". An accented \u00e9 has a small lozenge.";
+        var plan = Fitted.For(name);
+        if (plan.Word.Length < Tile.Letters(name).Length) return "This name is too long for one pattern. It is drawn from " + plan.Word[0] + plan.Word.Substring(1).ToLowerInvariant() + ".";
         return Roles["Patterns"].Blurb;
-    }
-
-    string FlagStatus(string name)
-    {
-        if (Layout.Waits(name)) return "Composing the flag of " + name + "…";
-        var fitted = Fitted.Route(name) != null;
-        if (Layout.Layout == "Compare") return fitted ? "Three ways to make the flag of " + name + ". Below them is each letter alone." : "There are no fitted letters for " + name + " yet.";
-        if (Layout.Layout == "Letters") return fitted ? "Built from the letters of " + name + ", each one drawn for its position. This flag has its own colors." : NoFlag(name);
-        if (!Heraldry.Can(name)) return "The composed layout has no drawing for one of these characters.";
-        var flag = Heraldry.Make(name);
-        return flag == null ? "The letters of " + name + " do not fit together."
-            : flag.Pattern == null ? "The supplied drawing for " + name + ". This layout is on trial and has its own colors." : "Composed from the letters of " + name + ". This is the first trial, kept for comparison.";
-    }
-
-    // The recorded name with the same letters, or nothing.
-    string Recorded(string typed) { return names.Rows.Where(r => Names.Plain(r.name) == Names.Plain(typed)).Select(r => r.name).FirstOrDefault(); }
-
-    string NoFlag(string name)
-    {
-        if (Layout.Layout != "Letters") return "There is no composed flag of " + name + ".";
-        var recorded = Recorded(name);
-        return recorded != null && Fitted.Route(recorded) != null ? "The recorded spelling is " + recorded + ". Type it that way to see its flag."
-            : name + " has no flag from letters yet. Choose another flag layout.";
     }
 
     // Draws or finds names for the sentence as it is now. Typing replaces the names of the letter
@@ -972,7 +928,7 @@ class App
     {
         return new Item
         {
-            Name = name, Row = r, Detail = detail, Note = note, Tag = tag, Pattern = r != null ? r.name : name.Text,
+            Name = name, Row = r, Detail = detail, Note = note, Tag = tag, Pattern = r != null ? r.name : names.Pattern(name.Text),
             ShortForm = r != null && r.alias != "" ? r.name : "",
             CanCopy = r == null || r.pool != "excluded",
             CanSave = r == null || r.access != "lookup",
@@ -1266,13 +1222,12 @@ class App
         var title = SavedNames.OneLine(string.Join(" ", starts.Text.Split(Path.GetInvalidFileNameChars())));
         var name = names.Pattern(starts.Text);
         var shape = Shapes[shapes.SelectedIndex];
-        if (!all && !shape.Can(name)) { Say(NoFlag(name)); return; }
         var dialog = all ? new SaveFileDialog { FileName = title + " patterns.zip", Filter = "ZIP file with every shape|*.zip" }
             : new SaveFileDialog { FileName = title + " " + shape.FileName + ".png", Filter = "PNG picture|*.png" };
         if (dialog.ShowDialog(window) != true) return;
         Try("Could not save the " + (all ? "pictures. " : "picture. "), delegate
         {
-            File.WriteAllBytes(dialog.FileName, all ? Emblem.Zip(Shapes.Where(s => s.Can(name)), title, name, PatternGlaze) : shape.Png(name, PatternGlaze));
+            File.WriteAllBytes(dialog.FileName, all ? Emblem.Zip(Shapes, title, name, PatternGlaze) : shape.Png(name, PatternGlaze));
             Say("Saved " + Path.GetFileName(dialog.FileName) + ".");
         });
     }

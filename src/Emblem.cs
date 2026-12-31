@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -17,8 +16,6 @@ public class Emblem
     public string Name { get; private set; }
     // Only a flag has layouts.
     public string Layout { get; private set; }
-    // On trial: only for someone who chooses it.
-    public bool Trial { get; private set; }
     public string FileName { get { return (Name + " " + Layout).Trim().ToLowerInvariant(); } }
     readonly int width, height;
     // Draws a name in a glaze. The brushes are the ground, figure, second color and light of its tile.
@@ -33,34 +30,22 @@ public class Emblem
         this.draw = draw;
     }
 
-    static Emblem Flag(string layout, Action<DrawingContext, string, Glaze, Brush[]> draw, bool trial = false)
+    static Emblem Flag(string layout, Action<DrawingContext, string, Glaze, Brush[]> draw)
     {
-        return new Emblem("Flag", 36, 24, draw, layout) { Trial = trial };
+        return new Emblem("Flag", 36, 24, draw, layout);
     }
-
-    // Whether a layout on trial still has to compose something for this name, which takes some seconds.
-    public bool Waits(string name)
-    {
-        return Trial && !Heraldry.Ready(name, Layout == "Compare");
-    }
-
-    // Whether there is a picture of this name. A flag from letters needs a drawing for every letter in its position. The
-    // composed one needs letters that fit together. Nothing else is shown in their place.
-    public bool Can(string name)
-    {
-        return Layout == "Letters" ? Fitted.Route(name) != null : Layout != "Composed" || !Heraldry.Ready(name) || Heraldry.Make(name) != null;
-    }
-
-    public void Compose(string name, CancellationToken stop) { Heraldry.Make(name, stop, Layout == "Compare"); }
 
     // The pole is on the left. A plain part has the figure color, so it differs from the ground of the tiles.
     public static readonly Emblem[] Flags =
     {
-        // Built from letters that were drawn for their positions. Has its own colors. A name without them has no flag here.
+        // The whole cloth with its hems, as in the supplied drawings.
         Flag("Letters", (dc, name, glaze, c) =>
         {
             var flag = Fitted.Make(name);
-            if (flag != null) Draw(dc, flag, 0, 0, 36);
+            if (flag == null) return;
+            dc.PushTransform(new ScaleTransform(36 / 1440.0, 24 / 960.0));
+            dc.DrawDrawing(Fitted.Dye(flag, c));
+            dc.Pop();
         }),
         Flag("Center", (dc, name, glaze, c) =>
         {
@@ -167,54 +152,7 @@ public class Emblem
             Tile.Draw(dc, name, glaze, new Point(-12, 0), 24, 1, 1);
             Fill(dc, c[1], 11.6, 0, 0.8, 24);
         })),
-        // The first trial, kept for comparison. Has its own colors.
-        Flag("Composed", (dc, name, glaze, c) =>
-        {
-            var flag = Heraldry.Make(name);
-            if (flag == null) return;
-            dc.PushTransform(new ScaleTransform(36 / Heraldry.Width, 24 / Heraldry.Height));
-            flag.Draw(dc);
-            dc.Pop();
-        }, true),
-        new Emblem("Flag", 112, 42, Compare, "Compare") { Trial = true },
     };
-
-    static void Draw(DrawingContext dc, Drawing flag, double x, double y, double width)
-    {
-        dc.PushTransform(new MatrixTransform(width / Heraldry.Width, 0, 0, width / Heraldry.Width, x, y));
-        dc.DrawDrawing(flag);
-        dc.Pop();
-    }
-
-    // The supplied drawing, the composed flag and the one that is built from letters. Below them each letter alone.
-    static void Compare(DrawingContext dc, string name, Glaze glaze, Brush[] c)
-    {
-        Fill(dc, Brushes.White, 0, 0, 112, 42);
-        Action<string, double, double> label = (text, x, y) => dc.DrawText(Lettering.Small(text, 1.7, Brushes.Black), new Point(x, y));
-        Action<Heraldry, double> old = (flag, x) =>
-        {
-            if (flag == null) return;
-            var drawing = new DrawingGroup();
-            using (var inside = drawing.Open()) flag.Draw(inside);
-            Draw(dc, drawing, x, 3, 36);
-        };
-        var supplied = Heraldry.Supplied(name);
-        var composed = Heraldry.Make(name, default(CancellationToken), true);
-        label(supplied == null ? "No supplied drawing" : "Supplied drawing", 0, 0.3);
-        old(supplied, 0);
-        label(composed == null ? "Composed: not possible" : "Composed (first trial)", 38, 0.3);
-        old(composed, 38);
-        var built = Fitted.Make(name);
-        label(built == null ? "Built from letters: not possible" : "Built from letters: " + Fitted.Route(name), 76, 0.3);
-        if (built == null) return;
-        Draw(dc, built, 76, 3, 36);
-        for (var i = 0; i < name.Length; i++)
-        {
-            var place = i + 1;
-            Draw(dc, Fitted.Make(name, p => p == place), i * 16.25, 28, 14.5);
-            label(place + " " + name[i].ToString().ToUpperInvariant(), i * 16.25, 38.6);
-        }
-    }
 
     static void Fill(DrawingContext dc, Brush brush, double x, double y, double width, double height)
     {
@@ -228,7 +166,7 @@ public class Emblem
         dc.Pop();
     }
 
-    // One tile in a circle, with its center repeated around it.
+    // One tile in a circle, with small ones around it.
     static void Ring(DrawingContext dc, string name, Glaze glaze, Brush[] c, Point middle, double radius, double tile)
     {
         var k = radius / 24;
@@ -238,7 +176,9 @@ public class Emblem
         {
             dc.PushTransform(new RotateTransform(i * 22.5, middle.X, middle.Y));
             dc.PushTransform(new MatrixTransform(0.132 * k, 0, 0, 0.132 * k, middle.X, middle.Y - 19.2 * k));
-            Tile.Center(dc, Tile.Parts(name), c);
+            dc.PushClip(new EllipseGeometry(new Point(), 25, 25));
+            Tile.Draw(dc, name, glaze, new Point(-25, -25), 50, 1, 1);
+            dc.Pop();
             dc.Pop();
             dc.Pop();
         }
@@ -251,7 +191,7 @@ public class Emblem
     public static readonly Emblem[] All =
     {
         new Emblem("Tile", 20, 20, (dc, name, glaze, c) => Tile.Draw(dc, name, glaze, new Point(), 20, 1, 1)),
-        new Emblem("Pattern", 24, 16, (dc, name, glaze, c) => Tile.Draw(dc, name, glaze, new Point(), 4, 6, 4)),
+        new Emblem("Pattern", 24, 16, (dc, name, glaze, c) => Tile.Draw(dc, name, glaze, new Point(), 8, 3, 2)),
         Flags[0],
         new Emblem("Crest", 22, 26, (dc, name, glaze, c) =>
         {
@@ -264,14 +204,14 @@ public class Emblem
         new Emblem("Banner", 16, 40, (dc, name, glaze, c) =>
         {
             dc.PushClip(Geometry.Parse("M0 0H16V33.6L8 40L0 33.6Z"));
-            Tile.Draw(dc, name, glaze, new Point(), 4, 4, 1);
+            Tile.Strip(dc, name, glaze, new Point(), 4, 4);
             Tile.Draw(dc, name, glaze, new Point(0, 4), 16, 1, 1);
-            Tile.Draw(dc, name, glaze, new Point(0, 20), 4, 4, 5);
+            Tile.Draw(dc, name, glaze, new Point(0, 20), 8, 2, 3);
             foreach (var y in new[] { 4, 20 }) dc.DrawRectangle(c[1], null, new Rect(0, y - 0.3, 16, 0.6));
             dc.Pop();
         }),
         new Emblem("Seal", 48, 48, (dc, name, glaze, c) => Ring(dc, name, glaze, c, new Point(24, 24), 24, 30)),
-        new Emblem("Border", 24, 2, (dc, name, glaze, c) => Tile.Draw(dc, name, glaze, new Point(), 2, 12, 1)),
+        new Emblem("Border", 24, 2, (dc, name, glaze, c) => Tile.Strip(dc, name, glaze, new Point(), 2, 12)),
     };
 
     static Geometry Shield(double at, double width, double height)
@@ -290,7 +230,7 @@ public class Emblem
         using (var dc = visual.RenderOpen())
         {
             dc.PushTransform(new ScaleTransform(cell, cell));
-            draw(dc, name, glaze, Tile.Colors(name, glaze));
+            draw(dc, name, glaze, glaze.Colors);
         }
         var picture = new RenderTargetBitmap(width * cell, height * cell, 96, 96, PixelFormats.Pbgra32);
         picture.Render(visual);

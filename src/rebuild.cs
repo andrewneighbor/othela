@@ -1,5 +1,5 @@
-// Compares the flags that are built from letters with the supplied drawings. Run by rebuild.cmd, which leaves
-// data/flags.json out, so no saved drawing can stand in for a built one. The drawings are read here only, not in Fitted.cs.
+// Compares the flags that are built from letters with the supplied drawings, and checks the flag and the tile of every
+// name. Run by rebuild.cmd. The drawings are read here only, not in Fitted.cs.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -159,7 +159,7 @@ static class Rebuild
     public static int[] Shares(string name, int width)
     {
         var whole = Fitted.Make(name);
-        return Enumerable.Range(1, name.Length).Select(i => Changed(whole, Fitted.Make(name, p => p != i), width)).ToArray();
+        return Enumerable.Range(1, Fitted.For(name).Drawn.Length).Select(i => Changed(whole, Fitted.Make(name, p => p != i), width)).ToArray();
     }
 
     static void Must(bool what, string why) { if (!what) throw new Exception("Failed: " + why); }
@@ -174,14 +174,6 @@ static class Rebuild
         dc.PushTransform(new MatrixTransform(width / 1440, 0, 0, width / 1440, x, y));
         dc.DrawDrawing(flag);
         dc.Pop();
-    }
-
-    static Drawing Old(string name)
-    {
-        var flag = Heraldry.Make(name, default(System.Threading.CancellationToken), true);
-        var drawing = new DrawingGroup();
-        using (var dc = drawing.Open()) if (flag != null) flag.Draw(dc);
-        return drawing;
     }
 
     static void Sheet(string file, double width, double height, Action<DrawingContext> draw)
@@ -221,11 +213,6 @@ static class Rebuild
             }
             return;
         }
-        Must(typeof(Rebuild).Assembly.GetManifestResourceNames().All(n => n != "flags.json"), "the saved drawings are not in this program");
-        var saved = true;
-        try { Heraldry.Supplied("Atanar"); } catch { saved = false; }
-        Must(!saved, "asking for a saved drawing stops with an error");
-
         var log = new List<string> { "Pixels that are not exactly the same as in the supplied drawing, by width" };
         foreach (var name in Supplied.Concat(Corrected))
         {
@@ -246,9 +233,9 @@ static class Rebuild
             var joined = route == "rays" ? Fitted.Make(name, i => i != 3 && i != 5) : flag;
             var loose = new[] { 1440, 720, 360, 240 }.Max(w => Loose(joined, w));
             var shares = Shares(name, 360);
-            var joints = Whirl.Find(flag).Count + Whirl.Hem(dc => dc.DrawDrawing(flag)).Count;
+            var joints = Whirl.Find(flag).Count + Whirl.Hem(dc => dc.DrawDrawing(flag)).Count + Whirl.Find(dc => Tile.Draw(dc, name, Glaze.Atanari, new Point(), 480, 3, 2)).Count;
             log.Add(string.Join("\t", name, route, loose.ToString("0.0000"), string.Join(" ", shares), joints));
-            if (loose > (route == "rays" ? 0.24 : name.Length == 4 ? 0.045 : 0.0145) || shares.Min() < 420 || joints > 0 && name != "Orsén") bad.Add(log.Last());
+            if (loose > (route == "rays" ? 0.24 : Fitted.For(name).Drawn.Length == 4 ? 0.045 : 0.0145) || shares.Min() < 420 || joints > 0 && name != "Orsén") bad.Add(log.Last());
         }
         log.AddRange(new[] { "", "Arrangement\tletters of each position\tnames" });
         foreach (var a in Fitted.Letters) log.Add(a.Key + "\t" + string.Join(" ", a.Value) + "\t" + fitted.Count(n => Fitted.Route(n) == a.Key));
@@ -257,10 +244,10 @@ static class Rebuild
         foreach (var line in log.Take(12).Concat(log.Skip(log.Count - bad.Count - Fitted.Letters.Count - 3))) Console.WriteLine(line);
 
         const double w1 = 560, h1 = w1 * 2 / 3, gap = 16, row1 = h1 + gap;
-        Sheet(Path.Combine(folder, "1-six-flags.png"), 4 * w1 + 5 * gap + 120, 60 + 6 * row1, dc =>
+        Sheet(Path.Combine(folder, "1-six-flags.png"), 3 * w1 + 4 * gap + 120, 60 + 6 * row1, dc =>
         {
-            var heads = new[] { "Supplied drawing", "Built from letters", "Difference (white: exactly the same)", "First trial: composed" };
-            for (var i = 0; i < 4; i++) Text(dc, heads[i], 120 + gap + i * (w1 + gap), 12);
+            var heads = new[] { "Supplied drawing", "Built from letters", "Difference (white: exactly the same)" };
+            for (var i = 0; i < 3; i++) Text(dc, heads[i], 120 + gap + i * (w1 + gap), 12);
             for (var i = 0; i < 6; i++)
             {
                 var y = 60 + i * row1;
@@ -270,7 +257,6 @@ static class Rebuild
                 var box = new Rect(120 + 3 * gap + 2 * w1, y, w1, h1);
                 dc.DrawImage(Difference(Read(Supplied[i]), Fitted.Make(Supplied[i]), 1440), box);
                 dc.DrawRectangle(null, new Pen(Brushes.Gray, 1), box);
-                Flag(dc, Old(Supplied[i]), 120 + 4 * gap + 3 * w1, y, w1);
             }
         });
         const double w2 = 300, h2 = w2 * 2 / 3;
@@ -302,20 +288,7 @@ static class Rebuild
                 });
             }
         var few = new[] { "Idror", "Miranen", "Sélvora", "Serrain", "Neravan", "Avenor" };
-        Sheet(Path.Combine(folder, "4-old-and-new.png"), 120 + 2 * (720 + gap) + gap, 60 + few.Length * (480 + gap), dc =>
-        {
-            Text(dc, "First trial: composed", 120 + gap, 12);
-            Text(dc, "Built from letters", 120 + 2 * gap + 720, 12);
-            for (var i = 0; i < few.Length; i++)
-            {
-                var y = 60 + i * (480 + gap);
-                Text(dc, few[i], gap, y + 224);
-                if (Heraldry.Make(few[i], default(System.Threading.CancellationToken), true) == null) Text(dc, "The first trial cannot make this flag.", 120 + gap, y + 224);
-                Flag(dc, Old(few[i]), 120 + gap, y, 720);
-                Flag(dc, Fitted.Make(few[i]), 120 + 2 * gap + 720, y, 720);
-            }
-        });
-        Sheet(Path.Combine(folder, "5-small.png"), 720 + 360 + 240 + 4 * gap, few.Length * (480 + gap) + gap, dc =>
+        Sheet(Path.Combine(folder, "4-small.png"), 720 + 360 + 240 + 4 * gap, few.Length * (480 + gap) + gap, dc =>
         {
             for (var i = 0; i < few.Length; i++)
             {
